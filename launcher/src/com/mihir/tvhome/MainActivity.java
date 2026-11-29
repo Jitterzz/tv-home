@@ -237,7 +237,7 @@ public class MainActivity extends Activity {
     };
     private List<App> apps = new ArrayList<>();
     private TileStyle style;
-    static final long[] INTERVALS_MIN = {10, 30, 60, 24 * 60};
+    static final long[] INTERVALS_MIN = {1, 5, 10, 30, 60, 24 * 60};
 
     private final BroadcastReceiver tick = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) { updateClock(); updateWifi(); recheckForUpdate(); updateWeather(); }
@@ -1480,9 +1480,9 @@ public class MainActivity extends Activity {
         return getPreferences(MODE_PRIVATE).getString("background", "all");
     }
 
-    /** How long each one stays up while they take turns: 10 minutes unless changed in Settings > Background. */
+    /** How long each one stays up while they take turns: a minute unless changed in Settings > Background. */
     private long wallInterval() {
-        return Math.max(1, getPreferences(MODE_PRIVATE).getLong("interval_min", 10)) * 60_000L;
+        return Math.max(1, getPreferences(MODE_PRIVATE).getLong("interval_min", 1)) * 60_000L;
     }
 
     /** What takes turns now: "all", "mine" or "cat:<id>"; null while Settings > Background has one picture, or black. */
@@ -1958,7 +1958,7 @@ public class MainActivity extends Activity {
         rows.add(liveRow("Width", "outline_width", WIDTHS));
         rows.add(liveToggle("Outline every app", "outline_all", false));
         rows.add(liveRow("Zoom", "zoom", ZOOMS));
-        rows.add(liveToggle("Color glow", "glow", true));
+        rows.add(liveToggle("Color glow", "glow", false)); // off to start: it tinted the picture the app's color
         showMenu(pill, rows, "Outlines & focus", 0, () -> showSettingsMenu(pill, 3), true);
     }
 
@@ -2043,7 +2043,7 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * Background (the built-in photos, every 10 minutes), dock apps (the ones TV-Kit set, or config.xml's), dock size
+     * Background (the built-in photos, every minute), dock apps (the ones TV-Kit set, or config.xml's), dock size
      * and every look in Settings go back to how Home started. Downloads stay cached; nothing on the TV changes.
      */
     private void resetHome() {
@@ -2148,7 +2148,7 @@ public class MainActivity extends Activity {
         }
         applyBand();
         title.setVisibility(lookOn("dock_title", true) ? View.VISIBLE : View.GONE);
-        glow.setVisibility(lookOn("glow", true) ? View.VISIBLE : View.INVISIBLE);
+        glow.setVisibility(lookOn("glow", false) ? View.VISIBLE : View.INVISIBLE);
 
         applyClock();
         // Screen & text > Text font: the greeting, date, big title, the picture's name and the apps' names.
@@ -2934,7 +2934,7 @@ public class MainActivity extends Activity {
 
     private String intervalText() {
         long m = wallInterval() / 60_000L;
-        String every = m == 60 ? "every hour" : m == 24 * 60 ? "once a day"
+        String every = m == 1 ? "every minute" : m == 60 ? "every hour" : m == 24 * 60 ? "once a day"
                 : m % 60 == 0 ? "every " + m / 60 + " hours" : "every " + m + " minutes";
         return "Background changes " + every;
     }

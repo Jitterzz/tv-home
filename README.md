@@ -74,9 +74,9 @@ Running it again later updates the launcher and keeps the dock you set on the TV
   time, developer options, or all of the TV's settings), plus **Inputs** on a TV with HDMI inputs, like a TCL
   (each HDMI port by name, with the device plugged into it, then Live TV) and **Update** when a newer version
   is out.
-- A dock of your favourite apps. The focused app's name appears above it over a glow coloured from
-  its banner. Press Down for every other app in a grid.
-- 12 nature photos crossfade every 10 minutes, with a scrim so text stays readable. Swap them in
+- A dock of your favourite apps. The focused app's name appears above it (Settings > Outlines & focus >
+  Color glow adds a glow in the app's colour behind it, off to start). Press Down for every other app in a grid.
+- 12 nature photos crossfade every minute, with a scrim so text stays readable. Swap them in
   `launcher/assets/wallpapers/` (1920×1080 JPEGs, credits in `launcher/WALLPAPER-CREDITS.md`, names
   in `launcher/res/values/wallpapers.xml`). **Settings > Background** picks those, the pictures on the
   TV (sent with Send Files to TV, or on a USB drive), 23 online categories, one picture, or plain black.
@@ -89,8 +89,8 @@ Running it again later updates the launcher and keeps the dock you set on the TV
   Games, and Animated scenes and Games in motion, video loops); the sources and word filters are in
   `launcher/assets/backgrounds.json`. Hold OK on categories or single pictures to add them to **Your
   mix**, which takes turns between all of them (on a category, Hold OK can also keep just the picture
-  showing). Each shows behind as you move to it; the ones that take turns change every 10 or 30
-  minutes, every hour or once a day. Online ones download when they're shown,
+  showing). Each shows behind as you move to it; the ones that take turns change every minute (or
+  every 5, 10 or 30 minutes, every hour or once a day). Online ones download when they're shown,
   into a cache that keeps the newest 400 MB.
 - The screensaver (TV-Kit sets it) shows whatever Settings > Background shows, a new picture every 20
   seconds, drifting slowly, with the time, the weather and the picture's name in the corner.
