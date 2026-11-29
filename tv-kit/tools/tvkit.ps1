@@ -15,7 +15,7 @@ $KeepCasting       = $false   # Chromecast built-in and screen mirroring
 $KeepGoogleHome    = $false   # Google TV's own home screen (profiles, Live tab, Home panel); off = tv-home replaces it
 $KeepAmbient       = $false   # Ambient mode, Google's screensaver
 $TurnOffUnused     = $true    # streaming apps that came with the TV and haven't been opened in 30 days
-$NatureScreensaver = $true    # the launcher's nature photos as the screensaver
+$NatureScreensaver = $true    # the launcher's backgrounds as the screensaver
 $FasterAnimations  = $true    # animations at half length, which makes the TV feel quicker
 # Google Assistant and voice search, the remote, Play Store and Settings are never turned off.
 
@@ -149,11 +149,11 @@ function Select-Dock {
     $pick = ([string](Read-Host '   Press Enter to keep this dock, or type C to choose the apps yourself')).Trim().ToUpper()
     if ($pick -ne 'C') { return $dock }
     for ($i = 0; $i -lt $apps.Count; $i++) { Say ('      [{0}] {1}   ({2})' -f ($i + 1), (NameOf $apps[$i]), $apps[$i]) }
-    $nums = ([string](Read-Host '   Type up to 6 numbers in the order you want them, like 3 1 7')).Trim()
+    $nums = ([string](Read-Host '   Type up to 8 numbers in the order you want them, like 3 1 7')).Trim()
     $chosen = @()
     foreach ($n in ($nums -split '[ ,]+')) {
         $k = 0
-        if ([int]::TryParse($n, [ref]$k) -and $k -ge 1 -and $k -le $apps.Count -and $chosen.Count -lt 6) {
+        if ([int]::TryParse($n, [ref]$k) -and $k -ge 1 -and $k -le $apps.Count -and $chosen.Count -lt 8) {
             if ($chosen -notcontains $apps[$k - 1]) { $chosen += $apps[$k - 1] }
         }
     }
@@ -275,7 +275,7 @@ try {
     }
     Say 'Stays on: Google Assistant and voice search, the remote, Play Store, Settings and every other app.'
     if ($FasterAnimations) { Say 'Speed: animations at half length.' }
-    if ($NatureScreensaver) { Say 'Screensaver: the launcher''s nature photos.' }
+    if ($NatureScreensaver) { Say 'Screensaver: the launcher''s backgrounds (nature photos unless you pick others).' }
     if (-not (Confirm-Go 'Go ahead?')) { Bad 'Stopped. Nothing on the TV was changed.'; exit 0 }
 
     Step 'Turn off ads, tracking and junk'
@@ -292,16 +292,20 @@ try {
 
     Step 'Install the tv-home launcher'
     $launcherOk = $false
+    $keepDock = $false
     if ($sdk -gt 0 -and $sdk -lt 30) {
         Warn 'The launcher needs Android 11 or newer and this TV is older, so it was skipped. The clean-up still applies.'
     } else {
         $apk = Get-LauncherApk
         if ($apk) {
+            # Updated in place, it keeps the dock (set here before, or with the remote on the TV).
+            $keepDock = ((@(Invoke-TvShell ('pm path ' + $LauncherPkg)) -join ' ') -match 'package:')
             $o = (@(Invoke-Tv -ArgList @('install', '-r', $apk)) -join ' ')
             if ($o -match 'INSTALL_FAILED_UPDATE_INCOMPATIBLE') {
                 Warn 'An older copy of the launcher, signed differently, is already on the TV.'
                 if (Confirm-Go 'Replace it with the new one? (only the launcher; its dock is set again below)') {
                     [void](Invoke-Tv -ArgList @('uninstall', $LauncherPkg))
+                    $keepDock = $false
                     $o = (@(Invoke-Tv -ArgList @('install', '-r', $apk)) -join ' ')
                 }
             }
@@ -318,15 +322,31 @@ try {
     if ($launcherOk) {
         # Its Wi-Fi pill shows the network's name, which Android only reveals to apps with location access.
         [void](Invoke-TvShell ('pm grant ' + $LauncherPkg + ' android.permission.ACCESS_FINE_LOCATION'))
+        # Lets it update itself from the TV: its Update button downloads the new version, Android's installer puts it in.
+        [void](Invoke-TvShell ('appops set ' + $LauncherPkg + ' REQUEST_INSTALL_PACKAGES allow'))
+        Ok 'it can update itself from the TV from now on'
+        # Settings > Background > Your photos: lets it show pictures you send to the TV (Send Files to TV, USB).
+        [void](Invoke-TvShell ('pm grant ' + $LauncherPkg + ' android.permission.READ_EXTERNAL_STORAGE'))
+        Ok 'it can show pictures you send to the TV'
         Step 'Your dock'
-        $usage = Get-TvUsage
-        $dock = @(Select-Dock $usage)
-        [void](Invoke-TvShell ('am start -n ' + $LauncherHome + ' --es tvkit.dock ' + (ConvertTo-ShellQuoted ($dock -join ','))))
-        Ok ('dock: ' + (($dock | ForEach-Object { NameOf $_ }) -join ', '))
+        $setDock = $true
+        if ($keepDock) {
+            Say '   The launcher keeps the dock it already has. (On the TV, hold OK on any app to change it.)'
+            $pick = ([string](Read-Host '   Press Enter to keep it, or type C to set the dock here')).Trim().ToUpper()
+            $setDock = ($pick -eq 'C')
+        }
+        if ($setDock) {
+            $usage = Get-TvUsage
+            $dock = @(Select-Dock $usage)
+            [void](Invoke-TvShell ('am start -n ' + $LauncherHome + ' --es tvkit.dock ' + (ConvertTo-ShellQuoted ($dock -join ','))))
+            Ok ('dock: ' + (($dock | ForEach-Object { NameOf $_ }) -join ', '))
+        } else {
+            Ok 'dock: kept the one on the TV'
+        }
         if ($NatureScreensaver) {
             [void](Set-TvSetting 'secure' 'screensaver_components' $LauncherDream)
             [void](Set-TvSetting 'secure' 'screensaver_enabled' '1')
-            Ok 'screensaver: nature photos'
+            Ok 'screensaver: the launcher''s backgrounds'
         }
         Step 'Make it the home screen'
         if (Set-LauncherHome $homesOff ([string]$bkInfo['home'])) {

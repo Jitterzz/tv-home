@@ -22,10 +22,40 @@ THEN: double-click TV-KIT.bat. It
   - turns off ads, tracking, junk, casting, Ambient mode and unused apps
     that came with the TV; Google Assistant and voice stay on
   - installs the tv-home launcher with a dock of your most-used apps and
-    the nature-photo screensaver, and makes it the home screen (Google TV's
+    its screensaver, and makes it the home screen (Google TV's
     home screen goes straight back on if the Home button doesn't open it)
   - takes screenshots from the TV after each step (shots\)
   - makes SEND-TO-CLAUDE.zip: attach it in the chat so Claude can check
+
+ON THE TV, AFTERWARDS
+  - Hold OK on any app (or press the remote's Menu key) to add it to the
+    dock, move it left or right, or take it out of the dock.
+  - Settings (top right) > Background picks what's behind Home: the
+    built-in photos, pictures you send to the TV (Send Files to TV),
+    23 online categories (Bing's photo of the day since 2010 by
+    subject - forests, mountains, night skies, hidden wonders and
+    more - Wikimedia's featured pictures, NASA's Earth from space,
+    wallpaper collections on GitHub, games, and moving scenes), one
+    photo, or plain black. Hold OK on categories or single pictures
+    to add them to "Your mix", which takes turns between all of them.
+  - Settings > Dock, App tiles, Outlines & focus, Clock, and Screen &
+    text: the dock's size and band (frosted, glass and more), how the
+    apps look (banners or icons, corners, spacing, names), the outline
+    and glow on the focused app and its color, the clock's style (top
+    left, big and centered, or analog), font, seconds, your name and
+    the weather, the text font, picture names, photo motion, dimming,
+    and the Inputs button. Changes show straight away; Back goes up.
+  - Settings > TV settings: straight to Wi-Fi, Bluetooth, picture and
+    sound, the screensaver, storage, apps, date and time, or
+    developer options (to turn USB debugging off after TV-KIT).
+  - The screensaver shows the same pictures Home does.
+  - On a TV with HDMI inputs (a TCL, say), Inputs (top right) switches
+    to each HDMI port or Live TV.
+  - Settings > Reset Home puts Home back to how it started. RESTORE.bat
+    on the PC is what puts the TV itself back the way it was.
+  - When a new version of the launcher is out, an "Update" button shows
+    at the top of Home. Press it, then choose Update if Android asks.
+    Running TV-KIT.bat again updates it too, and keeps your dock.
 
 To change what gets turned off, edit the "David's answers" lines at the
 top of tools\tvkit.ps1 (set one to $true to keep that feature on).

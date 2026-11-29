@@ -4,7 +4,8 @@
   Package names: tools/venv/bin/python -I tools/tv.py 'pm list packages'
 -->
 <resources>
-    <!-- Dock apps, left to right. Apps that aren't installed are skipped. -->
+    <!-- The starting dock, left to right. Apps that aren't installed are skipped. On the TV, hold OK on any app
+         to add it to the dock, move it or take it out; TV-Kit can set it too. Those win over this list. -->
     <string-array name="dock_apps">
         <item>com.google.android.youtube.tv</item>
         <item>com.netflix.ninja</item>
@@ -31,4 +32,8 @@
 
     <!-- Tiles per row in the grid. -->
     <integer name="columns">5</integer>
+
+    <!-- The GitHub repo (owner/name) whose latest release Home checks for a newer version, using the update.json
+         that .github/workflows/build-apk.yml publishes next to tvhome.apk. Empty turns update checks off. -->
+    <string name="update_repo" translatable="false">Jitterzz/tv-home</string>
 </resources>

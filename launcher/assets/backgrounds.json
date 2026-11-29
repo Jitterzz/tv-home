@@ -1,0 +1,550 @@
+{
+ "about": "Online backgrounds for Settings > Background. Each category takes turns through what its sources list. A source is a folder of a public GitHub repo ('repo', 'branch', 'path'; listed with GitHub's API once a day) or a JSON list of pictures ('list': owner/repo@branch:path or an https URL, fetched every 3 days; 'url' and 'title' name the fields to use, 'a|b' meaning the first one set), a search of NASA's image library ('nasa': the search's query string, 'pages' of 100) or a Wikimedia Commons category ('commons'), both also fetched every 3 days. 'only' keeps file names (or titles) with one of those words, 'skip' drops them; every category also drops 'skip_all'. '@name' stands for the word list of that name in 'words'. 'cover' (owner/repo@branch:path or an https URL) is the card's picture.",
+ "skip_all": "girl|girls|woman|women|man|men|boy|boys|person|people|child|children|kid|kids|couple|lady|guy|face|faces|character|characters|human|body|hand|hands|skull|skulls|gun|guns|sword|swords|weapon|weapons|blood|gore|dead|death|corpse|zombie|demon|devil|monster|ghost|scary|horror|nude|naked|bikini|lingerie|underwear|sexy|hentai|ecchi|waifu|nsfw|kiss|lying|bed|pool|swimsuit|uniform|dress|skirt",
+ "words": {
+  "bing_skip": "festival|festivals|parade|parades|carnival|crowd|crowds|crowded|dancer|dancers|dancing|wedding|soldier|soldiers|war|battle|battlefield|memorial|cemetery|grave|graves|tomb|tombs|spider|spiders|tarantula|snake|snakes|viper|python|cobra|scorpion|scorpions|surfer|surfers|surfing|skier|skiers|skiing|snowboarder|climber|climbers|climbing|hiker|hikers|runner|runners|cyclist|cyclists|rider|riders|swimmer|swimmers|diver|divers|kayak|kayaks|kayaking|kayaker|kayakers|canoe|canoeing|paddler|paddlers|paddleboarders|rafting|snorkeler|snorkelers|skaters|skating|performer|performers|monk|monks|pilgrim|pilgrims|worshippers|fans|player|players|athlete|athletes|racer|racers|race|racing|marathon|tourists|visitors|spectators|portrait|bust|mummy|mummies|halloween|witch|bones|fossil|fossils|insect|insects|wasp|hornet|cockroach|worm|worms|leech|tick|ticks|hunting|hunter|hunters|bullfight|rodeo|protest|refugee|refugees|prison|jail|bomb|nuclear|president|presidents|king|queen|prince|princess|emperor|saint|pope|olympic|olympics|stadium|football|soccer|baseball|basketball|hockey|golf|tennis|cricket|rugby|skateboard|skateboarder|fishermen|fisherman|farmers|farmer|workers|worker|family|families|students|crew|sailors|sailor|band|musicians|musician|choir|chef|astronaut|astronauts|cowboy|cowboys|shepherd|herders|nomads|villagers|residents|locals|vendors",
+  "forests": "forest|forests|woods|woodland|woodlands|rainforest|redwood|redwoods|sequoia|sequoias|trees|grove|jungle|taiga|birch|birches|beech|beeches|pine|pines|bamboo|cedar|cedars|oak|oaks|maple|maples|aspen|aspens|cypress|baobab|baobabs|mangrove|mangroves|autumn leaves|fall foliage|foliage",
+  "mountains": "mountain|mountains|mount|mt|peak|peaks|alps|alpine|himalaya|himalayas|summit|volcano|volcanoes|massif|dolomites|matterhorn|fuji|andes|rockies|tetons|sierra|highlands",
+  "water": "waterfall|waterfalls|falls|cascade|cascades|river|rivers|stream|streams|creek|rapids|gorge|lake|lakes|pond|tarn|spring|springs|delta",
+  "coasts": "ocean|sea|seas|coast|coastline|beach|beaches|bay|cove|cliff|cliffs|lagoon|reef|reefs|island|islands|atoll|shore|shoreline|wave|waves|fjord|fjords|harbor|harbour|lighthouse|lighthouses|peninsula|cape|archipelago|sea stack|sea stacks|seashore",
+  "night": "aurora|auroras|northern lights|southern lights|aurora borealis|night sky|milky way|stars|starry|starlight|star trails|shooting star|galaxy|nebula|comet|meteor|meteors|meteor shower|eclipse|moon|moonrise|night|moonlight",
+  "deserts": "desert|deserts|dune|dunes|canyon|canyons|mesa|mesas|badlands|sahara|arches|monument valley|salt flat|salt flats|rock formation|rock formations|hoodoo|hoodoos|sandstone|butte|buttes|slot canyon|wadi|oasis",
+  "snow": "snow|snowy|winter|ice|icy|frozen|frost|frosty|iceberg|icebergs|glacier|glaciers|ice cave|icicles|snowfall|snowflake|snowflakes|polar|arctic|antarctic|antarctica|greenland|svalbard",
+  "wonders": "cave|caves|cavern|caverns|grotto|grottoes|glowworm|glowworms|bioluminescent|bioluminescence|geyser|geysers|hot spring|hot springs|thermal|volcano|volcanoes|lava|crater|craters|caldera|sinkhole|sinkholes|cenote|cenotes|tepui|tepuis|salt flat|salt flats|ice cave|fumarole|fumaroles|travertine|terraces|rainbow|rainbows|supercell|lightning|stalactites|stalagmites|blue hole|wave rock|firefly|fireflies|underwater|coral|corals|jellyfish|kelp|manta|mantas",
+  "above": "aerial|from above|aerial view|bird's-eye|birds-eye|overhead|satellite|seen from space|from space|drone",
+  "animals": "bird|birds|owl|owls|owlet|owlets|eagle|eagles|hawk|falcon|heron|herons|crane|cranes|stork|storks|penguin|penguins|puffin|puffins|parrot|parrots|macaw|macaws|hummingbird|hummingbirds|flamingo|flamingos|flamingoes|pelican|pelicans|swan|swans|duck|ducks|goose|geese|kingfisher|woodpecker|robin|cardinal|bee-eater|toucan|toucanet|bear|bears|panda|pandas|fox|foxes|wolf|wolves|deer|elk|moose|reindeer|caribou|bison|buffalo|elephant|elephants|giraffe|giraffes|zebra|zebras|lion|lions|lioness|tiger|tigers|leopard|leopards|cheetah|cheetahs|jaguar|lynx|bobcat|cougar|puma|otter|otters|beaver|beavers|seal|seals|sea lion|sea lions|walrus|whale|whales|orca|orcas|dolphin|dolphins|turtle|turtles|tortoise|tortoises|frog|frogs|butterfly|butterflies|squirrel|squirrels|chipmunk|rabbit|rabbits|hare|hares|koala|koalas|kangaroo|kangaroos|wallaby|monkey|monkeys|macaque|macaques|lemur|lemurs|gorilla|gorillas|orangutan|orangutans|chimpanzee|meerkat|meerkats|hedgehog|horse|horses|ponies|pony|camel|camels|goat|goats|ibex|sheep|cow|cows|yak|yaks|marmot|marmots|raccoon|badger|stoat|ermine|weasel|hippo|hippos|hippopotamus|rhino|rhinos|rhinoceros|antelope|antelopes|gazelle|gazelles|impala|wildebeest|iguana|chameleon|gecko|ladybug|dragonfly|kitten|kittens|puppy|puppies|fawn|cub|cubs|wildlife",
+  "cities": "city|cities|skyline|downtown|old town|town|village|villages|castle|castles|palace|cathedral|church|temple|temples|mosque|bridge|bridges|tower|towers|street|streets|square|canal|canals|monastery|abbey|fortress|citadel|pagoda|shrine",
+  "space": "nebula|galaxy|galaxies|hubble|webb|planet|planets|jupiter|saturn|space station|international space station|supernova|star cluster|pillars of creation|cosmic",
+  "motion_only": "forest|woods|trees|tree|bamboo|mangrove|mountain|mountains|mount|massif|peak|lake|river|bay|sea|island|beach|waterfall|fall|falls|glacier|snow|valley|canyon|park|national park|reserve|garden|gardens|meadow|flower|flowers|poppy|sunrise|sunset|clouds|fog|rain|thunderstorms|rays|stars|star trails|castle|bridge|owl|bird|fox|otter|otters|elephants|leopard|orcas|penguin|puffins|panda|lemur|squirrel|chipmunk|stoat|meerkat|gerenuk|kittens|duckling|wren|rosefinch|white-eye|anemone|seedling|oak|woodpecker|mushrooms",
+  "motion_skip": "oven|fire|fireplace|donut|hourglass|carousel|celebration|celebrations|fireworks|balloon|vase|street|timers|telescope|observatory|map|visualization|happy|dog|dogs|cat|souls|theatre|cargo|port",
+  "nasa_earth_only": "aurora|auroras|airglow|milky way|horizon|limb|sunrise|sunset|moon|city lights|lights|clouds|cloud|storm|storms|hurricane|typhoon|cyclone|earth|ocean|sea|coast|island|islands|lake|river|desert|mountains|glacier|stars|starry|night|volcano|reef|snow|ice",
+  "nasa_skip": "spacewalk|spacewalker|spacewalkers|spacesuit|spacesuits|portrait|poses|posing|students|robotic|canadarm|canadarm2|cargo|dragon|cygnus|soyuz|progress|starliner|docked|docking|undocked|undocking|approaches|departs|hatch|inside|module|laboratory|experiment|training|launch|launches|landing|rocket|astronaut|astronauts|engineer|engineers|technician|technicians|commander|works|working|installs|maintenance|repair|illustration|artist|concept|rendering|diagram|chart|graph|spectrum|instrument|mirror|team|cleanroom|model|poster|logo|animation|infographic|plot|map|comparison|data",
+  "nasa_space_only": "nebula|nebulae|galaxy|galaxies|cluster|supernova|star-forming|stellar|stars|cosmic|pillars|clouds|cloud",
+  "scenery": "beach|bench|bridge|river|lake|pond|sea|ocean|water|waves|forest|tree|trees|bamboo|mountain|mountains|hill|sky|clouds|cloud|moon|stars|night|city|street|road|building|buildings|house|cabin|castle|tower|garden|field|fields|flowers|park|path|landscape|island|boat|boats|ship|airship|train|railroad|station|rooftops|village|valley|waterfall|snow|sunset|sunrise|cave|desert|farm|lights|deck|stairs|cliff|courtyard|planter|lantern|shrine|temple",
+  "painted_only": "forest|forests|woods|mountain|mountains|mountainous|lake|lakeside|sunset|sunrise|sea|seascape|ocean|river|valley|night|stars|starry|starlit|moon|meteor|castle|cottage|garden|path|pathway|road|train|tracks|lighthouse|winter|cloudscape|clouds|landscape|shore|coastline|beach|wave|waves|field|leaves|autumn|treetops|trees|village|bridge|waterfall|island|cave|snow|sky|park|greenhouse|library|study|summer|evening|morning|deer|eagle|fog|foggy|misty|steamy|serene|rural|trail|hood|rivendell|kinkade|windmill|tide|rocky|rocks|pillars|lush|journey|growth|fall",
+  "painted_skip": "battle|beasts|chaos|hacker|backdoor|keyboards|keyboard|pc|unix|astronaut|figures|characters|gandalf|balrog|godzilla|dark|lords|jets|jet|raptor|eurofighter|airplane|lion|wolf|kriegs|hackthebox|kalilinux|cyberpunk|neon|car|turbo|dracula|abstract|geometric|gradient|doodle|patterns|data|hexagonal|nord|gruvbox|catppuccin|sketch|pencil|statues|unsplash|wallhaven|firewatch|ivy|pixelart|cityscape-night-view"
+ },
+ "categories": [
+  {
+   "id": "world",
+   "name": "Around the world",
+   "cover": "https://bing.npanuhin.me/US/en/2026-11-03.jpg",
+   "note": "Bing's photo of the day since 2010: thousands of places, taking turns",
+   "sources": [
+    {
+     "list": "npanuhin/bing-wallpaper-archive@master:api/US/en.json",
+     "url": "url",
+     "title": "title",
+     "skip": "@bing_skip"
+    }
+   ]
+  },
+  {
+   "id": "motion",
+   "name": "World in motion",
+   "video": true,
+   "cover": "https://bing.npanuhin.me/US/en/2024-02-21.jpg",
+   "note": "Moving scenes from Bing's homepage: waterfalls, wildlife, skies",
+   "sources": [
+    {
+     "list": "npanuhin/bing-wallpaper-archive@master:api/videos/videos.json",
+     "url": "url",
+     "title": "description",
+     "only": "@motion_only",
+     "skip": "@bing_skip|@motion_skip"
+    }
+   ]
+  },
+  {
+   "id": "commons",
+   "name": "Wikimedia's finest",
+   "cover": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/01/01_Calanche_Piana.jpg/1920px-01_Calanche_Piana.jpg",
+   "note": "Wikimedia Commons' featured pictures of landscapes, mountains, coasts and more, taking turns",
+   "sources": [
+    {
+     "commons": "Category:Featured pictures of landscapes",
+     "pages": 2
+    },
+    {
+     "commons": "Category:Featured pictures of mountains",
+     "pages": 2
+    },
+    {
+     "commons": "Category:Featured pictures of coasts",
+     "pages": 2
+    },
+    {
+     "commons": "Category:Featured pictures of islands",
+     "pages": 2
+    },
+    {
+     "commons": "Category:Featured pictures of volcanoes",
+     "pages": 2
+    },
+    {
+     "commons": "Category:Featured pictures of caves",
+     "pages": 2
+    }
+   ]
+  },
+  {
+   "id": "earth",
+   "name": "Earth from space",
+   "cover": "https://bing.npanuhin.me/US/en/2025-04-12.jpg",
+   "note": "NASA's photos from the space station, and Bing's, taking turns",
+   "sources": [
+    {
+     "nasa": "q=aurora&description=international%20space%20station&media_type=image&year_start=2012",
+     "pages": 1,
+     "only": "@nasa_earth_only",
+     "skip": "@nasa_skip"
+    },
+    {
+     "nasa": "q=earth%20horizon&description=international%20space%20station&media_type=image&year_start=2012",
+     "pages": 1,
+     "only": "@nasa_earth_only",
+     "skip": "@nasa_skip"
+    },
+    {
+     "nasa": "q=city%20lights&description=international%20space%20station&media_type=image&year_start=2012",
+     "pages": 1,
+     "only": "@nasa_earth_only",
+     "skip": "@nasa_skip"
+    },
+    {
+     "nasa": "q=milky%20way&description=international%20space%20station&media_type=image&year_start=2012",
+     "pages": 1,
+     "only": "@nasa_earth_only",
+     "skip": "@nasa_skip"
+    },
+    {
+     "nasa": "q=hurricane&description=international%20space%20station&media_type=image&year_start=2012",
+     "pages": 1,
+     "only": "@nasa_earth_only",
+     "skip": "@nasa_skip"
+    },
+    {
+     "list": "npanuhin/bing-wallpaper-archive@master:api/US/en.json",
+     "url": "url",
+     "title": "title",
+     "only": "space station|from space|from orbit|seen from space|from the international space station",
+     "skip": "@bing_skip"
+    }
+   ]
+  },
+  {
+   "id": "forests",
+   "name": "Forests",
+   "cover": "https://bing.npanuhin.me/US/en/2026-08-25.jpg",
+   "note": "Forests and old trees from Bing's photo of the day, taking turns",
+   "sources": [
+    {
+     "list": "npanuhin/bing-wallpaper-archive@master:api/US/en.json",
+     "url": "url",
+     "title": "title",
+     "only": "@forests",
+     "skip": "@bing_skip"
+    }
+   ]
+  },
+  {
+   "id": "mountains",
+   "name": "Mountains",
+   "cover": "https://bing.npanuhin.me/US/en/2026-06-23.jpg",
+   "note": "Peaks and ranges from Bing's photo of the day, taking turns",
+   "sources": [
+    {
+     "list": "npanuhin/bing-wallpaper-archive@master:api/US/en.json",
+     "url": "url",
+     "title": "title",
+     "only": "@mountains",
+     "skip": "@bing_skip|lion"
+    },
+    {
+     "repo": "dharmx/walls",
+     "branch": "main",
+     "path": "mountain"
+    },
+    {
+     "commons": "Category:Featured pictures of mountains",
+     "pages": 2
+    }
+   ]
+  },
+  {
+   "id": "water",
+   "name": "Waterfalls & lakes",
+   "cover": "https://bing.npanuhin.me/US/en/2025-06-20.jpg",
+   "note": "Waterfalls, rivers and lakes from Bing's photo of the day, taking turns",
+   "sources": [
+    {
+     "list": "npanuhin/bing-wallpaper-archive@master:api/US/en.json",
+     "url": "url",
+     "title": "title",
+     "only": "@water",
+     "skip": "@bing_skip"
+    }
+   ]
+  },
+  {
+   "id": "coasts",
+   "name": "Oceans & coasts",
+   "cover": "https://bing.npanuhin.me/US/en/2024-08-17.jpg",
+   "note": "Seas, cliffs, beaches and islands from Bing's photo of the day, taking turns",
+   "sources": [
+    {
+     "list": "npanuhin/bing-wallpaper-archive@master:api/US/en.json",
+     "url": "url",
+     "title": "title",
+     "only": "@coasts",
+     "skip": "@bing_skip"
+    },
+    {
+     "commons": "Category:Featured pictures of coasts",
+     "pages": 2
+    },
+    {
+     "commons": "Category:Featured pictures of islands",
+     "pages": 2
+    }
+   ]
+  },
+  {
+   "id": "night",
+   "name": "Night skies",
+   "cover": "https://bing.npanuhin.me/US/en/2025-05-03.jpg",
+   "note": "The Milky Way, auroras and moonlight from Bing's photo of the day, taking turns",
+   "sources": [
+    {
+     "list": "npanuhin/bing-wallpaper-archive@master:api/US/en.json",
+     "url": "url",
+     "title": "title",
+     "only": "@night",
+     "skip": "@bing_skip|wars|sea star"
+    }
+   ]
+  },
+  {
+   "id": "wonders",
+   "name": "Hidden wonders",
+   "cover": "https://bing.npanuhin.me/US/en/2026-02-25.jpg",
+   "note": "Caves, lava, geysers, reefs and other rare sights from Bing's photo of the day, taking turns",
+   "sources": [
+    {
+     "list": "npanuhin/bing-wallpaper-archive@master:api/US/en.json",
+     "url": "url",
+     "title": "title",
+     "only": "@wonders",
+     "skip": "@bing_skip"
+    },
+    {
+     "commons": "Category:Featured pictures of caves",
+     "pages": 2
+    },
+    {
+     "commons": "Category:Featured pictures of volcanoes",
+     "pages": 2
+    }
+   ]
+  },
+  {
+   "id": "above",
+   "name": "From above",
+   "cover": "https://bing.npanuhin.me/US/en/2026-11-10.jpg",
+   "note": "The world seen from the air, from Bing and public GitHub collections",
+   "sources": [
+    {
+     "list": "npanuhin/bing-wallpaper-archive@master:api/US/en.json",
+     "url": "url",
+     "title": "title",
+     "only": "@above",
+     "skip": "@bing_skip"
+    },
+    {
+     "repo": "dharmx/walls",
+     "branch": "main",
+     "path": "aerial",
+     "skip": "cup|coffee|satellite|pool"
+    }
+   ]
+  },
+  {
+   "id": "deserts",
+   "name": "Deserts & canyons",
+   "cover": "https://bing.npanuhin.me/US/en/2026-07-13.jpg",
+   "note": "Dunes, canyons and stone arches from Bing's photo of the day, taking turns",
+   "sources": [
+    {
+     "list": "npanuhin/bing-wallpaper-archive@master:api/US/en.json",
+     "url": "url",
+     "title": "title",
+     "only": "@deserts",
+     "skip": "@bing_skip"
+    }
+   ]
+  },
+  {
+   "id": "snow",
+   "name": "Snow & ice",
+   "cover": "https://bing.npanuhin.me/US/en/2026-06-20.jpg",
+   "note": "Glaciers, icebergs and winter from Bing's photo of the day, taking turns",
+   "sources": [
+    {
+     "list": "npanuhin/bing-wallpaper-archive@master:api/US/en.json",
+     "url": "url",
+     "title": "title",
+     "only": "@snow",
+     "skip": "@bing_skip"
+    }
+   ]
+  },
+  {
+   "id": "animals",
+   "name": "Animals",
+   "cover": "https://bing.npanuhin.me/US/en/2026-09-16.jpg",
+   "note": "Wildlife from Bing and public GitHub collections, taking turns",
+   "sources": [
+    {
+     "list": "npanuhin/bing-wallpaper-archive@master:api/US/en.json",
+     "url": "url",
+     "title": "title",
+     "only": "@animals",
+     "skip": "@bing_skip|butte"
+    },
+    {
+     "repo": "makccr/wallpapers",
+     "branch": "master",
+     "path": "wallpapers/animals"
+    }
+   ]
+  },
+  {
+   "id": "cities",
+   "name": "Cities & landmarks",
+   "cover": "https://bing.npanuhin.me/US/en/2026-11-28.jpg",
+   "note": "Old towns, castles and bridges from Bing's photo of the day, taking turns",
+   "sources": [
+    {
+     "list": "npanuhin/bing-wallpaper-archive@master:api/US/en.json",
+     "url": "url",
+     "title": "title",
+     "only": "@cities",
+     "skip": "@bing_skip"
+    }
+   ]
+  },
+  {
+   "id": "space",
+   "name": "Space",
+   "cover": "https://bing.npanuhin.me/US/en/2025-10-09.jpg",
+   "note": "Nebulas, galaxies and planets from NASA and Bing, taking turns",
+   "sources": [
+    {
+     "list": "npanuhin/bing-wallpaper-archive@master:api/US/en.json",
+     "url": "url",
+     "title": "title",
+     "only": "@space",
+     "skip": "@bing_skip|temple|forum"
+    },
+    {
+     "repo": "makccr/wallpapers",
+     "branch": "master",
+     "path": "wallpapers/space"
+    },
+    {
+     "nasa": "q=nebula&media_type=image&year_start=2012",
+     "pages": 1,
+     "only": "@nasa_space_only",
+     "skip": "@nasa_skip"
+    },
+    {
+     "nasa": "q=galaxy&media_type=image&year_start=2012",
+     "pages": 1,
+     "only": "@nasa_space_only",
+     "skip": "@nasa_skip"
+    }
+   ]
+  },
+  {
+   "id": "landscapes",
+   "name": "Landscapes",
+   "cover": "l3ct3r/wallpapers@master:Nature/0049.jpg",
+   "note": "Landscapes from public GitHub collections and Wikimedia Commons, taking turns",
+   "sources": [
+    {
+     "repo": "l3ct3r/wallpapers",
+     "branch": "master",
+     "path": "Nature"
+    },
+    {
+     "repo": "makccr/wallpapers",
+     "branch": "master",
+     "path": "wallpapers/landscape"
+    },
+    {
+     "repo": "elementary/wallpapers",
+     "branch": "main",
+     "path": "backgrounds",
+     "skip": "odin|odin-dark"
+    },
+    {
+     "commons": "Category:Featured pictures of landscapes",
+     "pages": 2
+    }
+   ]
+  },
+  {
+   "id": "nature",
+   "name": "Nature",
+   "cover": "dharmx/walls@main:nature/a_waterfall_over_rocks.jpg",
+   "sources": [
+    {
+     "repo": "dharmx/walls",
+     "branch": "main",
+     "path": "nature"
+    },
+    {
+     "repo": "dharmx/walls",
+     "branch": "main",
+     "path": "flowers",
+     "skip": "vase|basket|bouquet|cloth|table|room|cup|bowl|jar|glass|book|drawing|painting|background"
+    }
+   ]
+  },
+  {
+   "id": "painted",
+   "name": "Painted worlds",
+   "cover": "ItsTerm1n4l/Wallpapers@main:images/enchanted-evening.png",
+   "note": "Painted and drawn landscapes from a public GitHub collection, taking turns",
+   "sources": [
+    {
+     "repo": "ItsTerm1n4l/Wallpapers",
+     "branch": "main",
+     "path": "images",
+     "only": "@painted_only",
+     "skip": "@painted_skip"
+    }
+   ]
+  },
+  {
+   "id": "animated",
+   "name": "Animated scenes",
+   "video": true,
+   "cover": "usman-369/wallpapers@main:animated/scenery/cat-cloud.1920x1080.mp4",
+   "note": "Looping animated art from public GitHub collections, taking turns",
+   "sources": [
+    {
+     "repo": "usman-369/wallpapers",
+     "branch": "main",
+     "path": "animated/scenery",
+     "skip": "cyberpunk-2077"
+    },
+    {
+     "repo": "adityastomar67/Wallpapers",
+     "branch": "main",
+     "path": "Live",
+     "skip": "hunt showdown|itachi|naruto|vegeta|bioshock|3840x2160"
+    }
+   ]
+  },
+  {
+   "id": "anime",
+   "name": "Anime landscapes",
+   "cover": "dharmx/walls@main:anime/a_building_with_boats_on_the_water.jpg",
+   "sources": [
+    {
+     "repo": "dharmx/walls",
+     "branch": "main",
+     "path": "anime",
+     "only": "@scenery"
+    },
+    {
+     "repo": "dharmx/walls",
+     "branch": "main",
+     "path": "m-26.jp",
+     "only": "@scenery"
+    }
+   ]
+  },
+  {
+   "id": "games",
+   "name": "Games",
+   "cover": "ItsTerm1n4l/Wallpapers@main:images/Firewatch-forest-green.jpg",
+   "sources": [
+    {
+     "repo": "Mason-17/wallpapers",
+     "branch": "main",
+     "path": "halo"
+    },
+    {
+     "repo": "Mason-17/wallpapers",
+     "branch": "main",
+     "path": "sonic"
+    },
+    {
+     "repo": "Mason-17/wallpapers",
+     "branch": "main",
+     "path": "Minecraft"
+    },
+    {
+     "repo": "usman-369/wallpapers",
+     "branch": "main",
+     "path": "static/minecraft"
+    },
+    {
+     "repo": "usman-369/wallpapers",
+     "branch": "main",
+     "path": "static/characters",
+     "only": "hollow-knight"
+    },
+    {
+     "repo": "AngelJumbo/gruvbox-wallpapers",
+     "branch": "main",
+     "path": "wallpapers/game",
+     "skip": "saturation|color_temperature"
+    },
+    {
+     "repo": "AngelJumbo/gruvbox-wallpapers",
+     "branch": "main",
+     "path": "wallpapers/minimalistic",
+     "only": "zelda|zelda_botw"
+    },
+    {
+     "repo": "ItsTerm1n4l/Wallpapers",
+     "branch": "main",
+     "path": "images",
+     "only": "firewatch|fw-tower|alto|thecakeisalie",
+     "skip": "cabin-view"
+    }
+   ]
+  },
+  {
+   "id": "games_motion",
+   "name": "Games in motion",
+   "video": true,
+   "cover": "usman-369/wallpapers@main:animated/characters/mario-pixel-room.1920x1080.mp4",
+   "note": "Moving scenes from Hollow Knight, Stray, Mario, Pokémon and more",
+   "sources": [
+    {
+     "repo": "usman-369/wallpapers",
+     "branch": "main",
+     "path": "animated/characters",
+     "only": "hollow-knight|quirrel|dark-souls|mario-pixel-room|bulbasaur|charizard",
+     "skip": "12fps|24fps|30fps"
+    },
+    {
+     "repo": "usman-369/wallpapers",
+     "branch": "main",
+     "path": "animated/cars",
+     "only": "forza"
+    },
+    {
+     "repo": "usman-369/wallpapers",
+     "branch": "main",
+     "path": "animated/misc",
+     "only": "stray|playstation"
+    }
+   ]
+  }
+ ]
+}

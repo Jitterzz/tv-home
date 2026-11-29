@@ -4,6 +4,10 @@
 #
 #   https://github.com/<this repo>/releases/latest/download/tvhome.apk
 #
+# Builds signed with the launcher's own key also publish update.json (versionCode, versionName). Home on the TV
+# reads it from the latest release, and offers the update (an Update pill) when versionCode is higher than its
+# own. So raise versionCode and versionName in launcher/AndroidManifest.xml for a build the TV should get.
+#
 # Runs on every push to main and by hand: Actions tab > Build APK > Run workflow.
 #
 # One optional repository secret (Settings > Secrets and variables > Actions > New repository secret):
@@ -130,6 +134,17 @@ jobs:
           } | tee -a "$GITHUB_STEP_SUMMARY"
           ls -l tvhome.apk
 
+      - name: Describe the update for the TV
+        # Only for builds signed with the launcher's own key: one signed with a throwaway key can't install over
+        # the copy on the TV, so the TV isn't offered it.
+        if: steps.signing.outputs.signed == 'true'
+        run: |
+          CODE=$(sed -n 's/.*android:versionCode="\([0-9]*\)".*/\1/p' launcher/AndroidManifest.xml | head -n1)
+          NAME=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' launcher/AndroidManifest.xml | head -n1)
+          [ -n "$CODE" ] && [ -n "$NAME" ] || { echo "::error::Couldn't read the version from launcher/AndroidManifest.xml"; exit 1; }
+          printf '{"versionCode": %s, "versionName": "%s", "apk": "tvhome.apk"}\n' "$CODE" "$NAME" > update.json
+          cat update.json
+
       - name: Save the new signing key
         # Before anything is published: an APK signed with a key that wasn't kept could never be updated.
         if: steps.signing.outputs.new_key == 'true'
@@ -164,14 +179,17 @@ jobs:
           SIGNED: ${{ steps.signing.outputs.signed }}
         run: |
           TAG="build-${{ github.run_number }}"
-          NOTE="Signed with the launcher's own key, so it installs over the last version."
-          [ "$SIGNED" = "true" ] || NOTE="Signed with a throwaway key (KEYSTORE_PASSWORD isn't set)."
+          NOTE="Signed with the launcher's own key, so it installs over the last version, and Home on the TV offers it."
+          [ "$SIGNED" = "true" ] || NOTE="Signed with a throwaway key (KEYSTORE_PASSWORD isn't set), so the TV isn't offered it."
+          FILES="tvhome.apk TV-Kit.zip"
+          [ -f update.json ] && FILES="$FILES update.json"
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release $TAG already exists (a re-run); keeping it."
             exit 0
           fi
           NEWEST=$(git ls-remote origin refs/heads/main | cut -f1)
-          gh release create "$TAG" tvhome.apk TV-Kit.zip \
+          # shellcheck disable=SC2086
+          gh release create "$TAG" $FILES \
             --target "${NEWEST:-$GITHUB_SHA}" \
             --title "tv-home launcher (build ${{ github.run_number }})" \
             --notes "Built from commit ${GITHUB_SHA::7}. $NOTE On a Windows PC: download TV-Kit.zip, extract it and double-click TV-KIT.bat." \

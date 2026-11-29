@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Names for the photos in launcher/assets/wallpapers, shown in Settings > Background: "file = name".
+  A photo that isn't listed is called "Photo 1", "Photo 2"... (credits: launcher/WALLPAPER-CREDITS.md)
+-->
+<resources>
+    <string-array name="wallpaper_names" translatable="false">
+        <item>01.jpg = Lake Louise, Canada</item>
+        <item>02.jpg = Lofoten, Norway</item>
+        <item>03.jpg = Baleia Franca, Brazil</item>
+        <item>04.jpg = Lago do Cuniã, Brazil</item>
+        <item>05.jpg = Spullersee, Austria</item>
+        <item>06.jpg = Paczków, Poland</item>
+        <item>07.jpg = Stromboli, Italy</item>
+        <item>08.jpg = Flatirons, Colorado</item>
+        <item>09.jpg = Manneporte, France</item>
+        <item>10.jpg = Kjeungskjær Lighthouse, Norway</item>
+        <item>11.jpg = Eilean Donan Castle, Scotland</item>
+        <item>12.jpg = Dzukou Valley, India</item>
+    </string-array>
+</resources>
