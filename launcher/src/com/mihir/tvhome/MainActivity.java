@@ -3099,6 +3099,14 @@ public class MainActivity extends Activity {
             paint.setShadowLayer(spread, 0, 0, color | 0xFF000000);
         }
 
+        // It takes the card's size and never asks for room of its own. Left to View's default, it claimed all the
+        // height the dock had, which stretched the band over the whole screen and put the dock at the top.
+        // (The frame measures it again at the card's size, since the card fills the frame's width too.)
+        @Override protected void onMeasure(int w, int h) {
+            setMeasuredDimension(MeasureSpec.getMode(w) == MeasureSpec.EXACTLY ? MeasureSpec.getSize(w) : 0,
+                    MeasureSpec.getMode(h) == MeasureSpec.EXACTLY ? MeasureSpec.getSize(h) : 0);
+        }
+
         @Override protected void onDraw(Canvas canvas) {
             shape.set(-edge, -edge, getWidth() + edge, getHeight() + edge);
             canvas.drawRoundRect(shape, corner + edge, corner + edge, paint);
