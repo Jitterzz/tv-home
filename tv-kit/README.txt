@@ -27,6 +27,9 @@ THEN: double-click TV-KIT.bat. It
   - takes screenshots from the TV after each step (shots\)
   - makes SEND-TO-CLAUDE.zip: attach it in the chat so Claude can check
 
+TV-SHOT.bat takes one screenshot of whatever the TV shows right now
+(shots\tv-now.jpg) and changes nothing.
+
 ON THE TV, AFTERWARDS
   - Hold OK on any app (or press the remote's Menu key) to add it to the
     dock, move it left or right, or take it out of the dock.
@@ -38,13 +41,16 @@ ON THE TV, AFTERWARDS
     wallpaper collections on GitHub, games, and moving scenes), one
     photo, or plain black. Hold OK on categories or single pictures
     to add them to "Your mix", which takes turns between all of them.
-  - Settings > Dock, App tiles, Outlines & focus, Clock, and Screen &
-    text: the dock's size and band (frosted, glass and more), how the
-    apps look (banners or icons, corners, spacing, names), the outline
-    and glow on the focused app and its color, the clock's style (top
-    left, big and centered, or analog), font, seconds, your name and
-    the weather, the text font, picture names, photo motion, dimming,
-    and the Inputs button. Changes show straight away; Back goes up.
+  - Settings fills the screen: Home shrinks into a live preview on the
+    left. Moving onto a choice shows it there first; OK keeps it, Back
+    leaves Home as it was. Look changes the dock and apps in one go
+    (Glass: logos on glass tiles; Classic: the full banners; Bold;
+    Minimal). Dock, App tiles, Outlines & focus, Clock, and Screen &
+    text: the dock's size and band, how the apps look (logos, banners or
+    icons, corners, spacing, names), the focused app's light or outline
+    and its color, the clock's style (top left, big and centered, or
+    analog), font, seconds, your name and the weather, the text font,
+    picture names, photo motion, dimming, and the Inputs button.
   - Settings > TV settings: straight to Wi-Fi, Bluetooth, picture and
     sound, the screensaver, storage, apps, date and time, or
     developer options (to turn USB debugging off after TV-KIT).

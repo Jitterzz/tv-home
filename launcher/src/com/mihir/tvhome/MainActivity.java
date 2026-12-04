@@ -41,6 +41,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.Settings;
+import android.util.Log;
 import android.util.Size;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -114,7 +115,7 @@ public class MainActivity extends Activity {
         Drawable art, icon;
         boolean isBanner;
         int color;
-        long installed;
+        long installed, updated;
     }
 
     private final Map<String, Integer> colorCache = new HashMap<>();
@@ -237,6 +238,17 @@ public class MainActivity extends Activity {
     };
     private List<App> apps = new ArrayList<>();
     private TileStyle style;
+    // Logos on glass: each app's logo cut from its banner (Logos), once per version of the app, kept on disk too.
+    private static final Object NO_LOGO = new Object();
+    private final Map<String, Object> logos = new HashMap<>();      // logoId: the logo, or NO_LOGO for a picture
+    private final Map<String, List<View>> logoWaiting = new HashMap<>(); // tiles waiting for one
+    private final Set<String> logoBusy = new HashSet<>();
+    // Settings: Home shrinks into a live preview beside it; what it's showing there that isn't kept yet is in trial.
+    private FrameLayout homeLayer;
+    private ImageView settingsBackdrop;
+    private SettingsScreen settings;
+    private boolean pickerFromSettings;
+    private final Map<String, String> trial = new HashMap<>();
     static final long[] INTERVALS_MIN = {1, 5, 10, 30, 60, 24 * 60};
 
     private final BroadcastReceiver tick = new BroadcastReceiver() {
@@ -312,7 +324,9 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         resumed = false;
+        pickerFromSettings = false;
         closePicker(null);
+        closeSettings(false);
         if (player != null && playerReady) {
             try {
                 player.pause();
@@ -344,7 +358,9 @@ public class MainActivity extends Activity {
         super.onNewIntent(intent);
         // Home pressed while already home: jump back to the first dock app.
         closeMenus();
+        pickerFromSettings = false;
         closePicker(null);
+        closeSettings(false);
         if (takeDock(intent)) layoutApps();
         if (!dockCards.isEmpty()) dockCards.get(0).requestFocus();
         scroll.smoothScrollTo(0, 0);
@@ -355,6 +371,11 @@ public class MainActivity extends Activity {
         // Back in Settings > Background leaves the background as it was.
         if (picker != null) {
             closePicker(null);
+            return;
+        }
+        // In Settings: back a page, leaving what was only previewed.
+        if (settings != null) {
+            settings.back();
             return;
         }
         // Home has nowhere to go back to; Back from the grid returns to the dock.
@@ -392,6 +413,16 @@ public class MainActivity extends Activity {
     private View buildUi() {
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
+        // Settings' backdrop, behind Home while Settings shrinks it into its preview: the background, blurred and dark.
+        settingsBackdrop = new ImageView(this);
+        settingsBackdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        settingsBackdrop.setColorFilter(0xB3000000, android.graphics.PorterDuff.Mode.SRC_ATOP);
+        settingsBackdrop.setAlpha(0f);
+        root.addView(settingsBackdrop, new FrameLayout.LayoutParams(-1, -1));
+        // Everything Home draws, in one layer Settings can shrink.
+        homeLayer = new FrameLayout(this);
+        homeLayer.setBackgroundColor(Color.BLACK);
+        root.addView(homeLayer, new FrameLayout.LayoutParams(-1, -1));
 
         // Wallpaper: two stacked layers so a new photo can crossfade in over the old one, in a box Photo motion moves.
         wallBox = new FrameLayout(this);
@@ -399,37 +430,37 @@ public class MainActivity extends Activity {
         wallFront = wallpaperLayer();
         wallBox.addView(wallBack, new FrameLayout.LayoutParams(-1, -1));
         wallBox.addView(wallFront, new FrameLayout.LayoutParams(-1, -1));
-        root.addView(wallBox, new FrameLayout.LayoutParams(-1, -1));
+        homeLayer.addView(wallBox, new FrameLayout.LayoutParams(-1, -1));
         // Animated backgrounds play here, above both photo layers and under everything else.
         videoView = videoLayer();
-        root.addView(videoView, new FrameLayout.LayoutParams(-1, -1));
+        homeLayer.addView(videoView, new FrameLayout.LayoutParams(-1, -1));
         // Scrim: darker at the top (clock, pills) and bottom (dock) so text stays readable.
         scrimView = new View(this);
         scrimView.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{0xB3000000, 0x40000000, 0x26000000, 0x8C000000, 0xE6000000}));
-        root.addView(scrimView, new FrameLayout.LayoutParams(-1, -1));
+        homeLayer.addView(scrimView, new FrameLayout.LayoutParams(-1, -1));
         // Clock & screen > Dimming: Strong darkens the whole picture a little more (Light lightens the scrim).
         dimView = new View(this);
         dimView.setBackgroundColor(Color.BLACK);
         dimView.setAlpha(0f);
-        root.addView(dimView, new FrameLayout.LayoutParams(-1, -1));
+        homeLayer.addView(dimView, new FrameLayout.LayoutParams(-1, -1));
         gridShade = new View(this);
         gridShade.setBackgroundColor(0xB3000000);
         gridShade.setAlpha(0f);
-        root.addView(gridShade, new FrameLayout.LayoutParams(-1, -1));
+        homeLayer.addView(gridShade, new FrameLayout.LayoutParams(-1, -1));
         try {
             wallpapers = getAssets().list("wallpapers");
         } catch (java.io.IOException ignored) { }
 
         glow = new View(this);
-        root.addView(glow, new FrameLayout.LayoutParams(-1, -1));
+        homeLayer.addView(glow, new FrameLayout.LayoutParams(-1, -1));
         setGlow(glowColor);
 
         scroll = new HomeScrollView(this);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         scroll.setFillViewport(true);
-        root.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+        homeLayer.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
 
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -466,7 +497,7 @@ public class MainActivity extends Activity {
         dockBand = new GradientDrawable(); // its colours: Settings > Dock > Band (applyLook)
         dockBand.setCornerRadius(dp(26));
         dockRow.setBackground(dockBand);
-        glass = new Glass(dockRow, root, wallBox, dp(1));
+        glass = new Glass(dockRow, homeLayer, wallBox, dp(1));
         // Glass shows what's behind the band, so it's redrawn as the band scrolls.
         scroll.setOnScrollChangeListener((v, x, y, oldX, oldY) -> { if (bandGlass) dockRow.invalidate(); });
         bottom.addView(dockRow, new LinearLayout.LayoutParams(-1, -2));
@@ -545,7 +576,7 @@ public class MainActivity extends Activity {
         wifiPill.setOnClickListener(v -> launch(new Intent(Settings.ACTION_WIFI_SETTINGS)));
         // Home's own settings and the TV's.
         settingsPill = pill("Settings", "⚙");
-        settingsPill.setOnClickListener(v -> showSettingsMenu(v, 0));
+        settingsPill.setOnClickListener(v -> openSettings(0));
         for (TextView p : new TextView[]{updatePill, inputsPill, wifiPill, settingsPill}) {
             right.addView(p, llp(-2, dp(30), dp(10), 0, 0, 0));
         }
@@ -634,7 +665,9 @@ public class MainActivity extends Activity {
             a.art = banner != null ? banner : a.icon;
             a.color = sampleColor(a.pkg, a.art);
             try {
-                a.installed = pm.getPackageInfo(a.pkg, 0).firstInstallTime;
+                android.content.pm.PackageInfo info = pm.getPackageInfo(a.pkg, 0);
+                a.installed = info.firstInstallTime;
+                a.updated = info.lastUpdateTime;
             } catch (PackageManager.NameNotFoundException ignored) { }
             byPkg.put(a.pkg, a);
         }
@@ -657,6 +690,7 @@ public class MainActivity extends Activity {
         grid.removeAllViews();
         dockCards.clear();
         gridCards.clear();
+        logoWaiting.clear();
 
         // The dock's apps share its width; with fewer than four they stop growing at a quarter of it.
         int gap = style.gap;
@@ -703,7 +737,7 @@ public class MainActivity extends Activity {
     /** Settings > App tiles and Outlines & focus, read once for each layout. */
     private final class TileStyle {
         final int corner, gap, ringWidth, color;
-        final boolean appColor, ring, glow, resting, icons;
+        final boolean appColor, ring, glow, resting, icons, logos, soft;
         final float zoomDock, zoomGrid;
         final String names;
         final Typeface nameFace = textFace(500);
@@ -712,8 +746,9 @@ public class MainActivity extends Activity {
             corner = cornerRadius();
             String g = look("tile_gap", "normal");
             gap = dp(g.equals("tight") ? 5 : g.equals("wide") ? 16 : 10);
-            String outline = look("outline", "ring");
-            ring = outline.equals("ring") || outline.equals("both");
+            String outline = look("outline", "soft");
+            soft = outline.equals("soft"); // a soft light over the tile and a thin bright edge, like the glass
+            ring = outline.equals("ring") || outline.equals("both") || soft;
             glow = outline.equals("glow") || outline.equals("both");
             resting = lookOn("outline_all", false);
             String w = look("outline_width", "normal");
@@ -721,11 +756,13 @@ public class MainActivity extends Activity {
             String c = look("outline_color", "white");
             appColor = c.equals("app");
             color = outlineColor(c);
-            String z = look("zoom", "normal");
+            String z = look("zoom", "small");
             zoomDock = z.equals("off") ? 1f : z.equals("small") ? 1.06f : z.equals("big") ? 1.18f : 1.12f;
             zoomGrid = z.equals("off") ? 1f : z.equals("small") ? 1.05f : z.equals("big") ? 1.15f : 1.1f;
             names = look("grid_names", "focus");
-            icons = look("tile_art", "banners").equals("icons");
+            String art = look("tile_art", "logos");
+            icons = art.equals("icons");
+            logos = art.equals("logos");
         }
     }
 
@@ -756,20 +793,32 @@ public class MainActivity extends Activity {
                 o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), st.corner);
             }
         });
-        boolean banner = app.isBanner && !st.icons;
+        boolean banner = app.isBanner && !st.icons && !st.logos;
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(banner ? 0xFF1C1C1E : darken(app.color, 0.45f));
+        if (st.logos) { // a pane of glass: a light frost and a thin bright edge over the band
+            bg.setCornerRadius(st.corner);
+            bg.setColor(0x17FFFFFF);
+            bg.setStroke(dp(1), 0x1FFFFFFF);
+        } else {
+            bg.setColor(banner ? 0xFF1C1C1E : darken(app.color, 0.45f));
+        }
         card.setBackground(bg);
 
-        ImageView img = new ImageView(this);
-        img.setImageDrawable(banner ? app.art : app.icon);
-        if (banner) {
-            img.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            card.addView(img, new FrameLayout.LayoutParams(-1, -1));
+        if (st.logos) {
+            View art = new View(this);
+            card.addView(art, new FrameLayout.LayoutParams(-1, -1));
+            showLogo(app, art, st.corner);
         } else {
-            img.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            card.addView(img, new FrameLayout.LayoutParams(-1, -1));
-            img.setPadding(dp(22), dp(14), dp(22), dp(14));
+            ImageView img = new ImageView(this);
+            img.setImageDrawable(banner ? app.art : app.icon);
+            if (banner) {
+                img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                card.addView(img, new FrameLayout.LayoutParams(-1, -1));
+            } else {
+                img.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                card.addView(img, new FrameLayout.LayoutParams(-1, -1));
+                img.setPadding(dp(22), dp(14), dp(22), dp(14));
+            }
         }
 
         // Focus sheen and outline, drawn above the art.
@@ -782,7 +831,12 @@ public class MainActivity extends Activity {
         card.addView(sheen, new FrameLayout.LayoutParams(-1, -1));
         GradientDrawable ringBg = new GradientDrawable();
         ringBg.setCornerRadius(st.corner);
-        ringBg.setStroke(st.ringWidth, withAlpha(accent, 0.9f));
+        if (st.soft) {
+            ringBg.setColor(withAlpha(accent, 0.12f));
+            ringBg.setStroke(Math.max(1, st.ringWidth * 3 / 4), withAlpha(accent, 0.6f));
+        } else {
+            ringBg.setStroke(st.ringWidth, withAlpha(accent, 0.9f));
+        }
         View ring = new View(this);
         ring.setBackground(ringBg);
         ring.setAlpha(st.resting ? 0.45f : 0f);
@@ -864,7 +918,7 @@ public class MainActivity extends Activity {
             frame.animate().scaleX(s).scaleY(s)
                     .setInterpolator(has ? new OvershootInterpolator(1.8f) : new DecelerateInterpolator())
                     .setDuration(has ? 320 : 200).start();
-            card.animate().translationZ(has ? dp(14) : 0).setDuration(has ? 320 : 200).start();
+            card.animate().translationZ(has && !st.logos ? dp(14) : 0).setDuration(has ? 320 : 200).start();
             sheen.animate().alpha(has ? 1f : 0f).setDuration(160).start();
             ring.animate().alpha(has && st.ring ? 1f : st.resting ? 0.45f : 0f).setDuration(160).start();
             halo.animate().alpha(has && st.glow ? 1f : 0f).setDuration(has ? 260 : 160).start();
@@ -879,6 +933,84 @@ public class MainActivity extends Activity {
         if (c.isFocused()) return;
         View.OnFocusChangeListener l = c.getOnFocusChangeListener();
         if (l instanceof TileFocus) ((TileFocus) l).look(on);
+    }
+
+    // ---------------------------------------------------------------- logos on glass
+
+    private static String logoId(App app) {
+        return app.pkg + "@" + app.updated;
+    }
+
+    /** A glass tile's picture: the app's logo once it's known (cut now or earlier), the banner framed if that's a
+     *  picture, or the icon for an app with no banner. */
+    private void showLogo(App app, View art, int corner) {
+        if (!app.isBanner) {
+            art.setBackground(new Logos.Art(app.icon, true, 0));
+            return;
+        }
+        Object known = logos.get(logoId(app));
+        if (known != null) {
+            art.setBackground(known == NO_LOGO ? new Logos.Art(app.art, false, corner * 0.7f) : new Logos.Art((Bitmap) known));
+            return;
+        }
+        art.setTag(corner);
+        List<View> waiting = logoWaiting.get(logoId(app));
+        if (waiting == null) logoWaiting.put(logoId(app), waiting = new ArrayList<>());
+        waiting.add(art);
+        cutLogo(app);
+    }
+
+    /**
+     * Cuts the logo out of app's banner on a worker thread, or reads it from the last time (the cache folder, by app
+     * and version), then fills the tiles waiting for it, fading it in.
+     */
+    private void cutLogo(App app) {
+        String id = logoId(app);
+        if (!logoBusy.add(id)) return;
+        File dir = new File(getCacheDir(), "logos");
+        String name = id.replaceAll("[^A-Za-z0-9._-]", "_") + "-v1";
+        File png = new File(dir, name + ".png"), none = new File(dir, name + ".none");
+        // The banner is drawn here, on the main thread: drawing it on another could clash with a tile drawing it.
+        int[] px = png.exists() || none.exists() ? null : Logos.pixels(app.art);
+        try {
+            coverWork.execute(() -> {
+                Bitmap logo = null;
+                try {
+                    if (png.exists()) {
+                        logo = BitmapFactory.decodeFile(png.getPath());
+                        if (logo == null && !png.delete()) Log.w("tvhome", "couldn't remove " + png); // spoilt: cut again
+                    } else if (px != null) {
+                        logo = Logos.cut(px);
+                        if (dir.isDirectory() || dir.mkdirs()) {
+                            if (logo == null) {
+                                if (!none.createNewFile()) Log.w("tvhome", "couldn't note " + none);
+                            } else {
+                                try (OutputStream out = new FileOutputStream(png)) {
+                                    logo.compress(Bitmap.CompressFormat.PNG, 100, out);
+                                }
+                            }
+                        }
+                    }
+                } catch (IOException | RuntimeException | OutOfMemoryError ignored) {
+                    // Shown as the framed banner.
+                }
+                Bitmap got = logo;
+                runOnUiThread(() -> {
+                    logoBusy.remove(id);
+                    logos.put(id, got != null ? got : NO_LOGO);
+                    List<View> views = logoWaiting.remove(id);
+                    if (views == null) return;
+                    for (View v : views) {
+                        int corner = v.getTag() instanceof Integer ? (Integer) v.getTag() : dp(10);
+                        v.setBackground(got != null ? new Logos.Art(got) : new Logos.Art(app.art, false, corner * 0.7f));
+                        v.setAlpha(0f);
+                        v.animate().alpha(1f).setDuration(220).start();
+                    }
+                });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            logoBusy.remove(id); // Home is closing
+        }
     }
 
     static final String[][] OUTLINE_COLORS = {{"white", "White"}, {"app", "App's color"}, {"purple", "Purple"},
@@ -1154,7 +1286,14 @@ public class MainActivity extends Activity {
     }
 
     /** How many apps the dock holds: Settings > Dock size, 6 unless changed there. */
+    /** How many apps the dock holds: what Settings is previewing, else what's kept (where TV-Kit keeps it). */
     private int dockSize() {
+        String t = trial.get("dock_size");
+        if (t != null) {
+            try {
+                return Math.max(1, Integer.parseInt(t));
+            } catch (NumberFormatException ignored) { }
+        }
         return Math.max(1, getSharedPreferences("tvkit", MODE_PRIVATE).getInt("dock_size", DEFAULT_DOCK_SIZE));
     }
 
@@ -1192,9 +1331,8 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * A small dark menu over the anchor: above it if there's room, otherwise below. Opens on rows[focus]. Back runs
-     * back (to open the menu this one came from) if given. Live rows change their setting where they are, with OK,
-     * Left or Right; preview has the first dock app show the focus look meanwhile, for menus that change it.
+     * A small dark menu over the anchor (an app's menu, Inputs, the dock's size): above it if there's room, otherwise
+     * below. Opens on rows[focus]. Back runs back (to open the menu this one came from) if given.
      */
     private void showMenu(View anchor, List<TextView> rows, String heading, int focus, Runnable back, boolean preview) {
         closeMenus();
@@ -1213,33 +1351,15 @@ public class MainActivity extends Activity {
         h.setEllipsize(android.text.TextUtils.TruncateAt.END);
         h.setPadding(dp(14), dp(6), dp(14), dp(8));
         list.addView(h);
-        boolean live = false;
-        for (TextView r : rows) live |= r.getTag() instanceof Live;
-        if (live) {
-            h.setPadding(dp(14), dp(6), dp(14), dp(2));
-            TextView hint = text(11, "sans-serif-light", 0x80FFFFFF);
-            hint.setText("Left, Right or OK to change");
-            hint.setPadding(dp(14), 0, dp(14), dp(8));
-            list.addView(hint);
-        }
 
-        int w = dp(live ? 270 : 230);
+        int w = dp(230);
         PopupWindow pw = new PopupWindow(list, w, -2, true);
         for (TextView r : rows) {
             r.setOnClickListener(v -> {
-                if (v.getTag() instanceof Live) { // changes its setting where it is; the menu stays open
-                    change((TextView) v, 1);
-                    return;
-                }
                 quietDismiss = true;
                 pw.dismiss();
                 quietDismiss = false;
                 ((Runnable) v.getTag()).run();
-            });
-            if (r.getTag() instanceof Live) r.setOnKeyListener((v, code, e) -> {
-                if (code != KeyEvent.KEYCODE_DPAD_LEFT && code != KeyEvent.KEYCODE_DPAD_RIGHT) return false;
-                if (e.getAction() == KeyEvent.ACTION_DOWN) change((TextView) v, code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1);
-                return true;
             });
             list.addView(r, new LinearLayout.LayoutParams(-1, dp(36)));
         }
@@ -1275,14 +1395,6 @@ public class MainActivity extends Activity {
         if (y < dp(24)) y = at[1] + anchor.getHeight() + dp(16);
         pw.showAtLocation(anchor, Gravity.NO_GRAVITY, x, y);
         rows.get(Math.max(0, Math.min(focus, rows.size() - 1))).requestFocus();
-    }
-
-    /** A live row's next (dir 1) or previous (-1) choice, shown at once behind the menu. */
-    private void change(TextView row, int dir) {
-        Live live = (Live) row.getTag();
-        live.change.accept(dir);
-        row.setText(live.label.get());
-        applyLook();
     }
 
     /** Closes the open menu without going back to the one it came from: Home pressed, another app in front. */
@@ -1913,72 +2025,358 @@ public class MainActivity extends Activity {
 
     // ---------------------------------------------------------------- Settings
 
-    /** The Settings pill: Home's own settings, a section each, and the TV's. focus: the row to start on. */
-    private void showSettingsMenu(View pill, int focus) {
-        List<TextView> rows = new ArrayList<>();
-        rows.add(menuRow("Background", () -> loadMyPhotos(() -> openBackgroundPicker(null))));
-        rows.add(menuRow("Dock", () -> showDockMenu(pill)));
-        rows.add(menuRow("App tiles", () -> showTilesMenu(pill)));
-        rows.add(menuRow("Outlines & focus", () -> showOutlineMenu(pill)));
-        rows.add(menuRow("Clock", () -> showClockMenu(pill, 0)));
-        rows.add(menuRow("Screen & text", () -> showScreenMenu(pill)));
-        rows.add(menuRow("Reset Home", () -> showResetMenu(pill)));
-        rows.add(menuRow("TV settings", () -> showTvMenu(pill)));
-        showMenu(pill, rows, "Settings", focus, null, false);
+    /**
+     * Opens Settings: Home shrinks into a live preview on the left, rounded and lifted, over a dark, blurred copy of
+     * the background, and the settings come in on a panel on the right (SettingsScreen). focus: the section to start on.
+     */
+    private void openSettings(int focus) {
+        if (settings != null || picker != null) return;
+        int w = root.getWidth(), h = root.getHeight();
+        if (w == 0 || h == 0) return;
+        closeMenus();
+        scroll.scrollTo(0, 0);
+        float s = (w - dp(40) - dp(28) - dp(SettingsScreen.PANEL_DP) - dp(32)) / (float) w;
+        float left = dp(40), top = (h - h * s) / 2f;
+        homeLayer.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        homeLayer.setPivotX(0f);
+        homeLayer.setPivotY(h / 2f);
+        float corner = dp(16) / s; // 16dp once it's shrunk
+        homeLayer.setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View v, Outline o) {
+                o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), corner);
+            }
+        });
+        homeLayer.setClipToOutline(true);
+        // A thin bright edge round the preview, like the glass's (no shadow: lifting it would put it over Settings).
+        GradientDrawable edge = new GradientDrawable();
+        edge.setCornerRadius(corner);
+        edge.setStroke(Math.round(dp(1.5f) / s), 0x40FFFFFF);
+        homeLayer.setForeground(edge);
+        homeLayer.animate().cancel();
+        homeLayer.animate().scaleX(s).scaleY(s).translationX(left)
+                .setInterpolator(new DecelerateInterpolator(2f)).setDuration(360).start();
+        settingsBackdrop.setImageBitmap(glass.current());
+        settingsBackdrop.animate().cancel();
+        settingsBackdrop.animate().alpha(1f).setDuration(360).start();
+        previewFocus = true; // the first dock app shows the focus look, so changes to it can be seen
+        showPreview(true);
+        settings = new SettingsScreen(this, settingsHost, settingsSections(), left, top);
+        settings.setAlpha(0f);
+        root.addView(settings, new FrameLayout.LayoutParams(-1, -1));
+        settings.animate().alpha(1f).setDuration(260).start();
+        settings.open(focus);
     }
 
-    /** Settings > Dock. Everything but the size changes straight away, behind the menu, which stays open. */
-    private void showDockMenu(View pill) {
-        List<TextView> rows = new ArrayList<>();
-        rows.add(menuRow("Size: " + dockSize() + " apps", () -> showDockSizeMenu(pill, null, () -> showDockMenu(pill))));
-        rows.add(liveRow("Band", "dock_band", BANDS));
-        rows.add(liveRow("Band shape", "band_shape", BAND_SHAPES));
-        rows.add(liveToggle("App names", "dock_names", false));
-        rows.add(liveToggle("Big title", "dock_title", true));
-        showMenu(pill, rows, "Dock", 0, () -> showSettingsMenu(pill, 1), true);
+    /** Closes Settings: anything only previewed goes back, and Home grows back to the whole screen. */
+    private void closeSettings(boolean focusPill) {
+        SettingsScreen s = settings;
+        if (s == null) return;
+        settings = null;
+        if (!trial.isEmpty()) {
+            trial.clear();
+            applyLook();
+        }
+        previewFocus = false;
+        showPreview(false);
+        s.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        s.animate().alpha(0f).setDuration(200).withEndAction(() -> root.removeView(s)).start();
+        homeLayer.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+        homeLayer.animate().cancel();
+        homeLayer.setForeground(null);
+        homeLayer.animate().scaleX(1f).scaleY(1f).translationX(0f)
+                .setInterpolator(new DecelerateInterpolator(2f)).setDuration(320)
+                .withEndAction(() -> { if (settings == null) homeLayer.setClipToOutline(false); }).start();
+        settingsBackdrop.animate().cancel();
+        settingsBackdrop.animate().alpha(0f).setDuration(320).start();
+        if (focusPill) settingsPill.requestFocus();
     }
 
-    /** Settings > App tiles: how the apps look, in the dock and in All apps. */
-    private void showTilesMenu(View pill) {
-        List<TextView> rows = new ArrayList<>();
-        rows.add(liveRow("Picture", "tile_art", TILE_ART));
-        rows.add(liveRow("Corners", "corners", CORNERS));
-        rows.add(liveRow("Spacing", "tile_gap", GAPS));
-        rows.add(liveRow("Apps per row", "grid_cols", COLUMNS, String.valueOf(configCols)));
-        rows.add(liveRow("Names in All apps", "grid_names", GRID_NAMES));
-        rows.add(liveRow("Order", "grid_order", ORDERS));
-        showMenu(pill, rows, "App tiles", 0, () -> showSettingsMenu(pill, 2), true);
+    private final SettingsScreen.Host settingsHost = new SettingsScreen.Host() {
+        @Override public String saved(SettingsScreen.Item it) {
+            return it.looks != null ? currentLook() : kept(it.key, it.def);
+        }
+
+        @Override public void preview(Map<String, String> values) {
+            if (trial.equals(values)) return;
+            boolean same = true; // the kept choice itself: nothing to show
+            for (Map.Entry<String, String> v : values.entrySet()) same &= kept(v.getKey(), def(v.getKey())).equals(v.getValue());
+            if (same && trial.isEmpty()) return;
+            trial.clear();
+            if (!same) trial.putAll(values);
+            applyLook();
+        }
+
+        @Override public void keep(Map<String, String> values) {
+            trial.clear();
+            keepValues(values);
+            applyLook();
+        }
+
+        @Override public void leave() {
+            if (trial.isEmpty()) return;
+            trial.clear();
+            applyLook();
+        }
+
+        @Override public void close() {
+            closeSettings(true);
+        }
+
+        @Override public Typeface font(String font, int weight) {
+            return Fonts.get(MainActivity.this, font, weight);
+        }
+
+        @Override public int swatch(String color) {
+            return color.equals("app") ? glowColor : outlineColor(color);
+        }
+    };
+
+    /** Settings' sections and what's in them. Every setting's default is def(key). */
+    private List<SettingsScreen.Section> settingsSections() {
+        List<SettingsScreen.Section> list = new ArrayList<>();
+
+        SettingsScreen.Section look = new SettingsScreen.Section("Look", "◐", () -> lookTitle(currentLook()));
+        SettingsScreen.Item looks = new SettingsScreen.Item("Look", null, LOOK_CHOICES, "glass");
+        looks.looks = LOOKS;
+        looks.hint = "The dock and apps in one go. Move onto one to see it on Home.";
+        look.direct = looks;
+        list.add(look);
+
+        SettingsScreen.Section bg = new SettingsScreen.Section("Background", "▣", this::backgroundSummary);
+        bg.open = () -> {
+            pickerFromSettings = true;
+            closeSettings(false);
+            loadMyPhotos(() -> openBackgroundPicker(null));
+        };
+        list.add(bg);
+
+        SettingsScreen.Section dock = new SettingsScreen.Section("Dock", "▭",
+                () -> choiceName(BANDS, look("dock_band", def("dock_band"))) + " band  ·  " + dockSize() + " apps");
+        dock.items.add(item("Size", "dock_size", DOCK_SIZE_CHOICES));
+        dock.items.add(item("Band", "dock_band", BANDS));
+        dock.items.add(item("Band shape", "band_shape", BAND_SHAPES));
+        dock.items.add(onOff("App names", "dock_names"));
+        dock.items.add(onOff("Big title", "dock_title"));
+        list.add(dock);
+
+        SettingsScreen.Section tiles = new SettingsScreen.Section("App tiles", "▦",
+                () -> choiceName(TILE_ART, look("tile_art", def("tile_art"))) + "  ·  " + cols + " per row");
+        tiles.items.add(item("Picture", "tile_art", TILE_ART));
+        tiles.items.add(item("Corners", "corners", CORNERS));
+        tiles.items.add(item("Spacing", "tile_gap", GAPS));
+        tiles.items.add(item("Apps per row", "grid_cols", COLUMNS));
+        tiles.items.add(item("Names in All apps", "grid_names", GRID_NAMES));
+        tiles.items.add(item("Order", "grid_order", ORDERS));
+        list.add(tiles);
+
+        SettingsScreen.Section focus = new SettingsScreen.Section("Outlines & focus", "◎",
+                () -> choiceName(OUTLINES, look("outline", def("outline"))) + "  ·  "
+                        + choiceName(ZOOMS, look("zoom", def("zoom"))) + " zoom");
+        focus.items.add(item("Outline", "outline", OUTLINES));
+        SettingsScreen.Item colors = item("Color", "outline_color", OUTLINE_COLORS);
+        colors.swatches = true;
+        focus.items.add(colors);
+        focus.items.add(item("Width", "outline_width", WIDTHS));
+        focus.items.add(onOff("Outline every app", "outline_all"));
+        focus.items.add(item("Zoom", "zoom", ZOOMS));
+        SettingsScreen.Item glowItem = onOff("Color glow", "glow");
+        glowItem.hint = "Tints the picture behind Home the focused app's color.";
+        focus.items.add(glowItem);
+        list.add(focus);
+
+        SettingsScreen.Section clockSection = new SettingsScreen.Section("Clock", "◷",
+                () -> choiceName(CLOCK_STYLES, look("clock_style", def("clock_style"))) + "  ·  "
+                        + choiceName(Fonts.CHOICES, look("clock_face", def("clock_face"))));
+        clockSection.items.add(item("Style", "clock_style", CLOCK_STYLES));
+        SettingsScreen.Item clockFont = item("Font", "clock_face", Fonts.CHOICES);
+        clockFont.fonts = true;
+        clockSection.items.add(clockFont);
+        clockSection.items.add(item("Weight", "clock_weight", CLOCK_WEIGHTS));
+        clockSection.items.add(onOff("Seconds", "clock_seconds"));
+        clockSection.items.add(item("Time", "clock_24", CLOCK_HOURS));
+        clockSection.items.add(onOff("Greeting & date", "clock_extra"));
+        clockSection.items.add(SettingsScreen.Item.action("Your name", () -> {
+            String name = look("greeting_name", "").trim();
+            return name.isEmpty() ? "Not set" : name;
+        }, this::askName));
+        clockSection.items.add(item("Weather", "weather", WEATHER_UNITS));
+        list.add(clockSection);
+
+        SettingsScreen.Section screen = new SettingsScreen.Section("Screen & text", "Aa",
+                () -> choiceName(Fonts.CHOICES, look("text_face", def("text_face"))) + " text  ·  "
+                        + choiceName(DIMMING, look("dim", def("dim"))) + " dimming");
+        SettingsScreen.Item textFont = item("Text font", "text_face", Fonts.CHOICES);
+        textFont.fonts = true;
+        screen.items.add(textFont);
+        screen.items.add(onOff("Picture names", "captions"));
+        screen.items.add(onOff("Photo motion", "motion"));
+        screen.items.add(item("Dimming", "dim", DIMMING));
+        screen.items.add(item("Inputs button", "inputs_button", INPUTS_BUTTON));
+        list.add(screen);
+
+        SettingsScreen.Section tv = new SettingsScreen.Section("TV settings", "⚙", () -> "Wi-Fi, picture and sound, apps and more");
+        String[][] pages = {
+                {"Wi-Fi & network", Settings.ACTION_WIFI_SETTINGS},
+                {"Bluetooth & remotes", Settings.ACTION_BLUETOOTH_SETTINGS},
+                {"Picture & sound", Settings.ACTION_DISPLAY_SETTINGS},
+                {"Screensaver", Settings.ACTION_DREAM_SETTINGS},
+                {"Storage", Settings.ACTION_INTERNAL_STORAGE_SETTINGS},
+                {"Apps", Settings.ACTION_APPLICATION_SETTINGS},
+                {"Date & time", Settings.ACTION_DATE_SETTINGS},
+                {"Developer options", Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS},
+                {"All settings", Settings.ACTION_SETTINGS}};
+        for (String[] page : pages) {
+            // A page this TV doesn't have opens its settings instead.
+            tv.items.add(SettingsScreen.Item.action(page[0], null, () -> {
+                if (!launch(new Intent(page[1]))) launch(new Intent(Settings.ACTION_SETTINGS));
+            }));
+        }
+        list.add(tv);
+
+        SettingsScreen.Section reset = new SettingsScreen.Section("Reset Home", "↺", () -> "Back to how Home started");
+        reset.note = "Every look, the dock and the background go back to how Home started. Nothing on the TV changes.";
+        SettingsScreen.Item resetAll = SettingsScreen.Item.action("Reset everything", null, () -> {
+            resetHome();
+            if (settings != null) settings.back();
+        });
+        SettingsScreen.Item cancel = SettingsScreen.Item.action("Cancel", null, () -> { if (settings != null) settings.back(); });
+        resetAll.plain = true;
+        cancel.plain = true;
+        reset.items.add(resetAll);
+        reset.items.add(cancel);
+        list.add(reset);
+        return list;
     }
 
-    /** Settings > Outlines & focus: what a focused app looks like. The first dock app shows it while this is open. */
-    private void showOutlineMenu(View pill) {
-        List<TextView> rows = new ArrayList<>();
-        rows.add(liveRow("Outline", "outline", OUTLINES));
-        rows.add(liveRow("Color", "outline_color", OUTLINE_COLORS));
-        rows.add(liveRow("Width", "outline_width", WIDTHS));
-        rows.add(liveToggle("Outline every app", "outline_all", false));
-        rows.add(liveRow("Zoom", "zoom", ZOOMS));
-        rows.add(liveToggle("Color glow", "glow", false)); // off to start: it tinted the picture the app's color
-        showMenu(pill, rows, "Outlines & focus", 0, () -> showSettingsMenu(pill, 3), true);
+    private SettingsScreen.Item item(String name, String key, String[][] options) {
+        return new SettingsScreen.Item(name, key, options, def(key));
     }
 
-    /** Settings > Clock: where and how the time shows, the greeting, and the weather beside it. */
-    private void showClockMenu(View pill, int focus) {
-        List<TextView> rows = new ArrayList<>();
-        rows.add(liveRow("Style", "clock_style", CLOCK_STYLES));
-        rows.add(liveRow("Font", "clock_face", Fonts.CHOICES));
-        rows.add(liveRow("Weight", "clock_weight", CLOCK_WEIGHTS));
-        rows.add(liveToggle("Seconds", "clock_seconds", false));
-        rows.add(liveRow("Time", "clock_24", CLOCK_HOURS));
-        rows.add(liveToggle("Greeting & date", "clock_extra", true));
-        String name = look("greeting_name", "").trim();
-        rows.add(menuRow("Your name: " + (name.isEmpty() ? "Not set" : name), () -> askName(pill)));
-        rows.add(liveRow("Weather", "weather", WEATHER_UNITS, Weather.defaultUnit()));
-        showMenu(pill, rows, "Clock", focus, () -> showSettingsMenu(pill, 4), false);
+    private SettingsScreen.Item onOff(String name, String key) {
+        return SettingsScreen.Item.onOff(name, key, Boolean.parseBoolean(def(key)));
+    }
+
+    private static String choiceName(String[][] options, String id) {
+        for (String[] o : options) if (o[0].equals(id)) return o[1];
+        return id;
+    }
+
+    /** Settings' line for Background: what it shows, and how often it changes if it takes turns. */
+    private String backgroundSummary() {
+        String bg = background(), what;
+        if (bg.equals("all")) what = "Built-in photos";
+        else if (bg.equals("mine")) what = "Your pictures";
+        else if (bg.equals("mix")) what = "Your mix";
+        else if (bg.equals("black")) what = "Black";
+        else if (bg.startsWith("cat:")) what = categoryName(bg.substring(4));
+        else if (bg.startsWith("photo:")) what = photoName(bg.substring(6));
+        else what = "One of your pictures";
+        return turnsNow() != null ? what + "  ·  " + intervalWord() : what;
+    }
+
+    private String categoryName(String id) {
+        for (Backgrounds.Category c : online.categories) if (c.id.equals(id)) return c.name;
+        return id;
+    }
+
+    /** The settings a look sets, the same for every look, so switching between them always lands the same. */
+    static final String[] LOOK_KEYS = {"dock_band", "band_shape", "tile_art", "corners", "tile_gap", "outline",
+            "outline_color", "outline_width", "outline_all", "zoom", "glow", "dock_names"};
+    static final String[][] LOOK_CHOICES = {
+            {"glass", "Glass", "Logos on glass tiles and a soft light"},
+            {"classic", "Classic", "The apps' full banners and a white ring"},
+            {"bold", "Bold", "Each app's own color, a little bigger"},
+            {"minimal", "Minimal", "No band; logos with their names"}};
+    static final Map<String, Map<String, String>> LOOKS = new HashMap<>();
+    static {
+        addLook("glass", "glass", "rounded", "logos", "rounded", "normal", "soft", "white", "normal", "false", "small", "false", "false");
+        addLook("classic", "frosted", "rounded", "banners", "rounded", "normal", "ring", "white", "normal", "false", "normal", "false", "false");
+        addLook("bold", "tint", "rounded", "banners", "round", "wide", "both", "app", "thick", "false", "big", "false", "false");
+        addLook("minimal", "clear", "rounded", "logos", "rounded", "wide", "soft", "white", "thin", "false", "small", "false", "true");
+    }
+
+    private static void addLook(String id, String... values) {
+        Map<String, String> look = new HashMap<>();
+        for (int i = 0; i < LOOK_KEYS.length; i++) look.put(LOOK_KEYS[i], values[i]);
+        LOOKS.put(id, Collections.unmodifiableMap(look));
+    }
+
+    /** The look Home is in now (as kept), or "" if its settings have been changed from all of them. */
+    private String currentLook() {
+        for (String[] l : LOOK_CHOICES) {
+            boolean all = true;
+            for (Map.Entry<String, String> e : LOOKS.get(l[0]).entrySet()) {
+                all &= kept(e.getKey(), def(e.getKey())).equals(e.getValue());
+            }
+            if (all) return l[0];
+        }
+        return "";
+    }
+
+    private static String lookTitle(String id) {
+        for (String[] l : LOOK_CHOICES) if (l[0].equals(id)) return l[1];
+        return "Your own";
+    }
+
+    static final String[][] DOCK_SIZE_CHOICES = {{"3", "3 apps"}, {"4", "4 apps"}, {"5", "5 apps"}, {"6", "6 apps"},
+            {"7", "7 apps"}, {"8", "8 apps"}};
+    static final Set<String> BOOL_KEYS = new HashSet<>(Arrays.asList("dock_names", "dock_title", "outline_all", "glow",
+            "clock_seconds", "clock_extra", "captions", "motion"));
+
+    /** How Home starts: each setting's default (the Glass look). */
+    private String def(String key) {
+        switch (key) {
+            case "dock_band": return "glass";
+            case "tile_art": return "logos";
+            case "outline": return "soft";
+            case "zoom": return "small";
+            case "band_shape": case "corners": return "rounded";
+            case "tile_gap": case "outline_width": case "dim": return "normal";
+            case "outline_color": return "white";
+            case "outline_all": case "glow": case "dock_names": case "clock_seconds": case "motion": return "false";
+            case "dock_title": case "clock_extra": case "captions": return "true";
+            case "grid_cols": return String.valueOf(configCols);
+            case "grid_names": return "focus";
+            case "grid_order": return "az";
+            case "clock_style": return "left";
+            case "clock_face": case "text_face": case "clock_24": return "system";
+            case "clock_weight": return "thin";
+            case "weather": return Weather.defaultUnit();
+            case "inputs_button": return "auto";
+            case "dock_size": return String.valueOf(DEFAULT_DOCK_SIZE);
+            default: return "";
+        }
+    }
+
+    /** A setting as it's kept, whatever the preview is showing. */
+    private String kept(String key, String def) {
+        if (key.equals("dock_size")) {
+            return String.valueOf(Math.max(1, getSharedPreferences("tvkit", MODE_PRIVATE).getInt("dock_size", DEFAULT_DOCK_SIZE)));
+        }
+        android.content.SharedPreferences p = getPreferences(MODE_PRIVATE);
+        if (BOOL_KEYS.contains(key)) return String.valueOf(p.getBoolean(key, Boolean.parseBoolean(def)));
+        return p.getString(key, def);
+    }
+
+    /** Keeps what Settings chose: on/off settings as such, the dock's size where TV-Kit keeps it. */
+    private void keepValues(Map<String, String> values) {
+        android.content.SharedPreferences.Editor e = getPreferences(MODE_PRIVATE).edit();
+        String size = null;
+        for (Map.Entry<String, String> v : values.entrySet()) {
+            if (v.getKey().equals("dock_size")) size = v.getValue();
+            else if (BOOL_KEYS.contains(v.getKey())) e.putBoolean(v.getKey(), Boolean.parseBoolean(v.getValue()));
+            else e.putString(v.getKey(), v.getValue());
+        }
+        e.apply();
+        if (size != null) {
+            try {
+                setDockSize(Integer.parseInt(size), null);
+            } catch (NumberFormatException ignored) { }
+        }
     }
 
     /** Settings > Clock > Your name: typed with the TV's keyboard, for "GOOD EVENING, DAVID". Empty leaves it out. */
-    private void askName(View pill) {
+    private void askName() {
         android.widget.EditText field = new android.widget.EditText(this);
         field.setSingleLine(true);
         field.setText(look("greeting_name", ""));
@@ -1997,49 +2395,8 @@ public class MainActivity extends Activity {
                     applyLook();
                 })
                 .setNegativeButton("Cancel", null)
-                .setOnDismissListener(d -> { if (!isFinishing() && !isDestroyed()) showClockMenu(pill, 6); })
+                .setOnDismissListener(d -> { if (settings != null && !isFinishing() && !isDestroyed()) settings.refresh(); })
                 .show();
-    }
-
-    /** Settings > Screen & text: the font for names and words, what's over the background, and the Inputs pill. */
-    private void showScreenMenu(View pill) {
-        List<TextView> rows = new ArrayList<>();
-        rows.add(liveRow("Text font", "text_face", Fonts.CHOICES));
-        rows.add(liveToggle("Picture names", "captions", true));
-        rows.add(liveToggle("Photo motion", "motion", false));
-        rows.add(liveRow("Dimming", "dim", DIMMING));
-        rows.add(liveRow("Inputs button", "inputs_button", INPUTS_BUTTON));
-        showMenu(pill, rows, "Screen & text", 0, () -> showSettingsMenu(pill, 5), false);
-    }
-
-    /** Settings > Reset Home: back to how Home started, after one more press. The TV itself isn't touched. */
-    private void showResetMenu(View pill) {
-        List<TextView> rows = new ArrayList<>();
-        rows.add(menuRow("Cancel", () -> showSettingsMenu(pill, 6)));
-        rows.add(menuRow("Reset everything", this::resetHome));
-        showMenu(pill, rows, "Reset Home?", 0, () -> showSettingsMenu(pill, 6), false);
-    }
-
-    /** Settings > TV settings: straight to the TV's own pages people need most, or all of its settings. */
-    private void showTvMenu(View pill) {
-        String[][] pages = {
-                {"Wi-Fi & network", Settings.ACTION_WIFI_SETTINGS},
-                {"Bluetooth & remotes", Settings.ACTION_BLUETOOTH_SETTINGS},
-                {"Picture & sound", Settings.ACTION_DISPLAY_SETTINGS},
-                {"Screensaver", Settings.ACTION_DREAM_SETTINGS},
-                {"Storage", Settings.ACTION_INTERNAL_STORAGE_SETTINGS},
-                {"Apps", Settings.ACTION_APPLICATION_SETTINGS},
-                {"Date & time", Settings.ACTION_DATE_SETTINGS},
-                {"Developer options", Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS},
-                {"All settings", Settings.ACTION_SETTINGS}};
-        List<TextView> rows = new ArrayList<>();
-        for (String[] page : pages) {
-            // A page this TV doesn't have opens its settings instead.
-            rows.add(menuRow(page[0], () -> {
-                if (!launch(new Intent(page[1]))) launch(new Intent(Settings.ACTION_SETTINGS));
-            }));
-        }
-        showMenu(pill, rows, "TV settings", 0, () -> showSettingsMenu(pill, 7), false);
     }
 
     /**
@@ -2065,48 +2422,19 @@ public class MainActivity extends Activity {
         Toast.makeText(this, "Home is back to how it started", Toast.LENGTH_SHORT).show();
     }
 
-    /** A menu row that changes a setting where it is: the menu stays open and the row shows the new value. */
-    static final class Live {
-        final Supplier<String> label;
-        final IntConsumer change; // 1: the next choice, -1: the one before
-
-        Live(Supplier<String> label, IntConsumer change) {
-            this.label = label;
-            this.change = change;
-        }
-    }
-
-    private TextView liveRow(Supplier<String> label, IntConsumer change) {
-        TextView r = menuRow(label.get(), null);
-        r.setTag(new Live(label, change));
-        return r;
-    }
-
-    /** "Name: choice" for a setting with a few choices; the first is the default unless def says otherwise. */
-    private TextView liveRow(String name, String key, String[][] options) {
-        return liveRow(name, key, options, options[0][0]);
-    }
-
-    private TextView liveRow(String name, String key, String[][] options, String def) {
-        return liveRow(() -> name + ": " + lookName(key, options, def), dir -> cycle(key, options, def, dir));
-    }
-
-    private TextView liveToggle(String name, String key, boolean def) {
-        return liveRow(() -> name + ": " + (lookOn(key, def) ? "On" : "Off"), dir -> toggle(key, def));
-    }
-
-    static final String[][] BANDS = {{"frosted", "Frosted"}, {"glass", "Glass"}, {"dark", "Dark"}, {"tint", "App's color"},
+    static final String[][] BANDS = {{"glass", "Glass"}, {"frosted", "Frosted"}, {"dark", "Dark"}, {"tint", "App's color"},
             {"clear", "None"}};
     static final String[][] BAND_SHAPES = {{"rounded", "Rounded"}, {"square", "Square"}, {"pill", "Pill"}};
     static final String[][] CORNERS = {{"rounded", "Rounded"}, {"square", "Square"}, {"round", "Round"}};
-    static final String[][] TILE_ART = {{"banners", "Banners"}, {"icons", "Icons"}};
+    static final String[][] TILE_ART = {{"logos", "Logos on glass"}, {"banners", "Banners"}, {"icons", "Icons"}};
     static final String[][] GAPS = {{"normal", "Normal"}, {"tight", "Tight"}, {"wide", "Wide"}};
     static final String[][] COLUMNS = {{"4", "4"}, {"5", "5"}, {"6", "6"}, {"7", "7"}};
     static final String[][] GRID_NAMES = {{"focus", "When focused"}, {"always", "Always"}, {"never", "Never"}};
     static final String[][] ORDERS = {{"az", "A to Z"}, {"new", "Newest first"}};
-    static final String[][] OUTLINES = {{"ring", "Ring"}, {"glow", "Glow"}, {"both", "Ring + glow"}, {"none", "None"}};
+    static final String[][] OUTLINES = {{"soft", "Soft light"}, {"ring", "Ring"}, {"glow", "Glow"}, {"both", "Ring + glow"},
+            {"none", "None"}};
     static final String[][] WIDTHS = {{"normal", "Normal"}, {"thin", "Thin"}, {"thick", "Thick"}};
-    static final String[][] ZOOMS = {{"normal", "Normal"}, {"small", "Small"}, {"big", "Big"}, {"off", "Off"}};
+    static final String[][] ZOOMS = {{"small", "Small"}, {"normal", "Normal"}, {"big", "Big"}, {"off", "Off"}};
     static final String[][] CLOCK_STYLES = {{"left", "Top left"}, {"center", "Big, centered"}, {"analog", "Analog"}};
     static final String[][] CLOCK_WEIGHTS = {{"thin", "Thin"}, {"light", "Light"}, {"bold", "Bold"}};
     static final String[][] WEATHER_UNITS = {{"f", "°F"}, {"c", "°C"}, {"off", "Off"}};
@@ -2114,29 +2442,15 @@ public class MainActivity extends Activity {
     static final String[][] DIMMING = {{"normal", "Normal"}, {"light", "Light"}, {"strong", "Strong"}};
     static final String[][] INPUTS_BUTTON = {{"auto", "Auto"}, {"always", "Always"}, {"off", "Off"}};
 
+    /** A setting: what Settings is previewing if it's this one, else what's kept. */
     private String look(String key, String def) {
-        return getPreferences(MODE_PRIVATE).getString(key, def);
+        String t = trial.get(key);
+        return t != null ? t : getPreferences(MODE_PRIVATE).getString(key, def);
     }
 
     private boolean lookOn(String key, boolean def) {
-        return getPreferences(MODE_PRIVATE).getBoolean(key, def);
-    }
-
-    private String lookName(String key, String[][] options, String def) {
-        String v = look(key, def);
-        for (String[] o : options) if (o[0].equals(v)) return o[1];
-        return v;
-    }
-
-    private void cycle(String key, String[][] options, String def, int dir) {
-        String v = look(key, def);
-        int at = 0;
-        for (int i = 0; i < options.length; i++) if (options[i][0].equals(v)) at = i;
-        getPreferences(MODE_PRIVATE).edit().putString(key, options[Math.floorMod(at + dir, options.length)][0]).apply();
-    }
-
-    private void toggle(String key, boolean def) {
-        getPreferences(MODE_PRIVATE).edit().putBoolean(key, !lookOn(key, def)).apply();
+        String t = trial.get(key);
+        return t != null ? Boolean.parseBoolean(t) : getPreferences(MODE_PRIVATE).getBoolean(key, def);
     }
 
     /** Every look from Settings: the dock's band and title, the clock, the screen, the Inputs pill, then the tiles. */
@@ -2278,7 +2592,7 @@ public class MainActivity extends Activity {
     private void applyBand() {
         String shape = look("band_shape", "rounded");
         dockBand.setCornerRadius(dp(shape.equals("square") ? 6 : shape.equals("pill") ? 200 : 26)); // a pill is clamped to half its height
-        String band = look("dock_band", "frosted");
+        String band = look("dock_band", "glass");
         bandTint = band.equals("tint");
         bandGlass = band.equals("glass");
         float radius = dp(shape.equals("square") ? 6 : shape.equals("pill") ? 200 : 26);
@@ -2933,10 +3247,13 @@ public class MainActivity extends Activity {
     }
 
     private String intervalText() {
+        return "Background changes " + intervalWord();
+    }
+
+    private String intervalWord() {
         long m = wallInterval() / 60_000L;
-        String every = m == 1 ? "every minute" : m == 60 ? "every hour" : m == 24 * 60 ? "once a day"
+        return m == 1 ? "every minute" : m == 60 ? "every hour" : m == 24 * 60 ? "once a day"
                 : m % 60 == 0 ? "every " + m / 60 + " hours" : "every " + m + " minutes";
-        return "Background changes " + every;
     }
 
     /** Closes Settings > Background, keeping value ("all", "cat:landscapes"…), or with null putting back what was there. */
@@ -2960,6 +3277,10 @@ public class MainActivity extends Activity {
         pickerNote = null;
         quickFadeUntil = SystemClock.elapsedRealtime() + 1500;
         refreshBackground();
+        if (pickerFromSettings) {
+            pickerFromSettings = false;
+            handler.post(() -> { if (resumed) openSettings(1); }); // back on Settings' Background row
+        }
     }
 
     /** Average the banner's vivid pixels, then push saturation so the glow reads as a colour. */
@@ -3075,7 +3396,7 @@ public class MainActivity extends Activity {
     public boolean dispatchKeyEvent(KeyEvent e) {
         // Menu key on the remote: the focused app's menu, or the Inputs dropdown on a TV that has inputs.
         if (e.getKeyCode() == KeyEvent.KEYCODE_MENU) {
-            if (e.getAction() == KeyEvent.ACTION_UP && picker == null) {
+            if (e.getAction() == KeyEvent.ACTION_UP && picker == null && settings == null) {
                 View f = getCurrentFocus();
                 if (f != null && f.getTag() instanceof App) showAppMenu(f, (App) f.getTag());
                 else if (inputsPill != null && inputsPill.getVisibility() == View.VISIBLE) showInputs(inputsPill);

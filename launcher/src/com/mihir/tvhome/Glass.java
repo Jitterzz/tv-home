@@ -26,7 +26,7 @@ final class Glass extends Drawable {
     private final Path shape = new Path();
     private final RectF box = new RectF();
     private final Rect src = new Rect();
-    private final int[] at = new int[2], origin = new int[2];
+    private float hostX, hostY;                // where the band is on the screen, in the screen's own coordinates
     private Bitmap now, before;
     private boolean nowMoves, beforeMoves;     // a photo moves with Photo motion; a video's frame doesn't
     private float mix = 1f, radius;
@@ -37,7 +37,7 @@ final class Glass extends Drawable {
         this.host = host;
         this.screen = screen;
         this.moving = moving;
-        tint.setColor(0x47000000);
+        tint.setColor(0x70000000); // dark enough that the logos on it stand out, like smoked glass
         edge.setStyle(Paint.Style.STROKE);
         edge.setStrokeWidth(edgeWidth);
         edge.setColor(0x38FFFFFF);
@@ -84,8 +84,7 @@ final class Glass extends Drawable {
         shape.addRoundRect(box, r, r, Path.Direction.CW);
         c.save();
         c.clipPath(shape);
-        host.getLocationInWindow(at);
-        screen.getLocationInWindow(origin);
+        place();
         if (before != null && mix < 1f) drawBehind(c, before, 255, beforeMoves);
         if (now != null) drawBehind(c, now, before != null && mix < 1f ? Math.round(255 * mix) : 255, nowMoves);
         c.drawRect(box, tint);
@@ -109,12 +108,38 @@ final class Glass extends Drawable {
         if (sw <= 0 || sh <= 0) return;
         float s = moves ? Math.max(0.01f, moving.getScaleX()) : 1f;
         float tx = moves ? moving.getTranslationX() : 0f, ty = moves ? moving.getTranslationY() : 0f;
-        float cx = sw / 2f, cy = sh / 2f, left = at[0] - origin[0], top = at[1] - origin[1];
+        float cx = sw / 2f, cy = sh / 2f, left = hostX, top = hostY;
         float kx = bm.getWidth() / sw, ky = bm.getHeight() / sh;
         src.set(Math.round(((left - cx - tx) / s + cx) * kx), Math.round(((top - cy - ty) / s + cy) * ky),
                 Math.round(((left + b.width() - cx - tx) / s + cx) * kx), Math.round(((top + b.height() - cy - ty) / s + cy) * ky));
         picture.setAlpha(alpha);
         c.drawBitmap(bm, src, b, picture);
+    }
+
+    /**
+     * Where the band is in the screen's own coordinates: its place in each parent, moved by any translation and the
+     * parents' scrolling, up to the screen. Unlike its place in the window, this stays right when Settings shrinks
+     * the whole Home (screen included) into its preview.
+     */
+    private void place() {
+        float x = 0, y = 0;
+        View v = host;
+        while (v != null && v != screen) {
+            x += v.getLeft() + v.getTranslationX();
+            y += v.getTop() + v.getTranslationY();
+            if (!(v.getParent() instanceof View)) break;
+            View parent = (View) v.getParent();
+            x -= parent.getScrollX();
+            y -= parent.getScrollY();
+            v = parent;
+        }
+        hostX = x;
+        hostY = y;
+    }
+
+    /** The blurred picture it's showing now (for Settings' backdrop), or null for black. */
+    Bitmap current() {
+        return now;
     }
 
     @Override public void setAlpha(int alpha) { }

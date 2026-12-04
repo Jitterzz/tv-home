@@ -69,13 +69,18 @@ Running it again later updates the launcher and keeps the dock you set on the TV
 ## The launcher
 
 - Clock, greeting, date and the weather top-left. Frosted pills top-right for **Wi-Fi** (shows the network name,
-  or Ethernet) and **Settings** (Background, Dock, App tiles, Outlines & focus, Clock, Screen & text, Reset Home,
-  and TV settings: shortcuts to Wi-Fi, Bluetooth, picture and sound, the screensaver, storage, apps, date and
-  time, developer options, or all of the TV's settings), plus **Inputs** on a TV with HDMI inputs, like a TCL
-  (each HDMI port by name, with the device plugged into it, then Live TV) and **Update** when a newer version
-  is out.
-- A dock of your favourite apps. The focused app's name appears above it (Settings > Outlines & focus >
-  Color glow adds a glow in the app's colour behind it, off to start). Press Down for every other app in a grid.
+  or Ethernet) and **Settings**, plus **Inputs** on a TV with HDMI inputs, like a TCL (each HDMI port by name,
+  with the device plugged into it, then Live TV) and **Update** when a newer version is out.
+- A dock of your favourite apps on a band of glass: each app's logo on its own glass tile, cut out of its
+  banner (`Logos.java` works out the banner's background from its edges, plain or gradient, and takes it
+  out; a banner that's a picture shows smaller instead), and a soft light on the one in focus. Its name
+  appears above it. Press Down for every other app in a grid.
+- **Settings** fills the screen: Home shrinks into a live preview on the left and the settings are on a
+  panel on the right. Moving onto a choice shows it on the preview first; OK keeps it, Back leaves Home as
+  it was. Sections: Look (Glass, Classic with the full banners and a white ring, Bold, Minimal: the dock and
+  apps in one go), Background, Dock, App tiles, Outlines & focus, Clock, Screen & text, TV settings
+  (shortcuts to Wi-Fi, Bluetooth, picture and sound, the screensaver, storage, apps, date and time,
+  developer options, or all of the TV's settings) and Reset Home.
 - 12 nature photos crossfade every minute, with a scrim so text stays readable. Swap them in
   `launcher/assets/wallpapers/` (1920×1080 JPEGs, credits in `launcher/WALLPAPER-CREDITS.md`, names
   in `launcher/res/values/wallpapers.xml`). **Settings > Background** picks those, the pictures on the
@@ -98,18 +103,18 @@ Running it again later updates the launcher and keeps the dock you set on the TV
 
 Change the dock with the remote: hold OK on any app (or press Menu) to add it to the dock, move it
 left or right, or take it out. **Settings > Dock** sets how many apps it holds (3 to 8, 6 to start;
-they share the dock's width, so more apps means smaller banners), the band behind it (frosted, glass,
+they share the dock's width, so more apps means smaller tiles), the band behind it (glass, frosted,
 dark, the focused app's color or none) and its shape, names under every app, and the big title. **App
-tiles**: banners or icons, corners, spacing, apps per row, names in All apps, and A to Z or newest
-first. **Outlines & focus**: a ring, a glow or both in white, the app's own color or eight others,
-three widths, an outline on every app, how much a focused app grows, and the color glow. **Clock**:
+tiles**: logos on glass, banners or icons, corners, spacing, apps per row, names in All apps, and A to Z
+or newest first. **Outlines & focus**: a soft light, a ring, a glow or both in white, the app's own color
+or eight others, three widths, an outline on every app, how much a focused app grows, and the color glow
+(it tints the picture behind Home the focused app's colour; off to start). **Clock**:
 top left, big and centered, or analog; its font (Standard, or one of seven free Google Fonts in
 `launcher/assets/fonts`, each with its Open Font License) and weight, seconds, 12 or 24 hours, the
 greeting and date, your name in the greeting, and the weather in °F or °C (from Open-Meteo, for where
 GeoJS places the TV's internet address: free services with no account; turn it off and neither is
 asked). **Screen & text**: the font for names and words, the picture's name, a slow photo motion,
-dimming, and the Inputs pill (Auto shows it on a TV with inputs). Settings change
-straight away behind the menu (OK, Left or Right), and Back goes up a menu. `config.xml`'s
+dimming, and the Inputs pill (Auto shows it on a TV with inputs). `config.xml`'s
 `dock_apps` is only the starting dock. **Settings > Reset Home** puts the dock (as TV-Kit set it),
 every look and the background back to how Home started; RESTORE.bat is what puts the TV itself back.
 
