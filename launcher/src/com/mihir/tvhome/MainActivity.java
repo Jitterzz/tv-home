@@ -968,7 +968,7 @@ public class MainActivity extends Activity {
         String id = logoId(app);
         if (!logoBusy.add(id)) return;
         File dir = new File(getCacheDir(), "logos");
-        String name = id.replaceAll("[^A-Za-z0-9._-]", "_") + "-v1";
+        String name = id.replaceAll("[^A-Za-z0-9._-]", "_") + "-v2"; // v2: 1.6 cuts glossy banners and edges better
         File png = new File(dir, name + ".png"), none = new File(dir, name + ".none");
         // The banner is drawn here, on the main thread: drawing it on another could clash with a tile drawing it.
         int[] px = png.exists() || none.exists() ? null : Logos.pixels(app.art);

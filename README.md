@@ -72,8 +72,9 @@ Running it again later updates the launcher and keeps the dock you set on the TV
   or Ethernet) and **Settings**, plus **Inputs** on a TV with HDMI inputs, like a TCL (each HDMI port by name,
   with the device plugged into it, then Live TV) and **Update** when a newer version is out.
 - A dock of your favourite apps on a band of glass: each app's logo on its own glass tile, cut out of its
-  banner (`Logos.java` works out the banner's background from its edges, plain or gradient, and takes it
-  out; a banner that's a picture shows smaller instead), and a soft light on the one in focus. Its name
+  banner (`Logos.java` works out the banner's background from its edges, plain or gradient, adds any soft
+  gloss or glow across it, and takes it out, leaving clean edges with no rim of the old background; a
+  banner that's a picture shows smaller instead), and a soft light on the one in focus. Its name
   appears above it. Press Down for every other app in a grid.
 - **Settings** fills the screen: Home shrinks into a live preview on the left and the settings are on a
   panel on the right. Moving onto a choice shows it on the preview first; OK keeps it, Back leaves Home as

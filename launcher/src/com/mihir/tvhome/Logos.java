@@ -15,10 +15,14 @@ import java.util.Arrays;
 /**
  * Settings > App tiles > Picture: Logos on glass. An app's banner with its background taken out, so only the logo sits
  * on the glass tile. The background is worked out from the banner's four edges, each smoothed, joined into a patch
- * across the banner (a Coons patch), so a plain colour and a gradient both come out clean. A banner with busy edges
- * (a photo), or one whose "logo" fills it, is a picture: the tile shows the banner smaller instead (Art).
+ * across the banner (a Coons patch), so a plain colour and a gradient both come out clean. Then a soft change inside
+ * the banner that the edges don't show, like a gloss across a dark banner, is added to it from the pixels round the
+ * logo. At the logo's edge, how much is logo is measured against the logo's own colour close by, so no rim of the old
+ * background is left round it (a pink ring round a red button). A banner with busy edges (a photo), or one whose
+ * "logo" fills it, is a picture: the tile shows the banner smaller instead (Art).
  * Dark greys in a logo turn light, so a black wordmark from a white banner can be read on dark glass.
- * The numbers were tried on the banners from David's TVs with a Python copy of these same steps.
+ * The numbers were tried by running this class on a computer over the banners from David's TVs (and a glossy dark
+ * one rebuilt from a photo of his TV).
  */
 final class Logos {
     static final int W = 320, H = 180;                // a banner is 16:9; a tile never needs more than this
@@ -30,6 +34,10 @@ final class Logos {
     private static final float MAX_FILL = 0.62f;      // the logo, at most this much of the banner
     private static final float BOX_W = 0.96f, BOX_H = 0.88f; // a "logo" reaching both of these is a picture
     private static final float MAX_SOFT = 0.5f;       // a "logo" mostly half-see-through is a picture too
+    private static final float SURE = 90f;            // this far from the patch is logo for sure, gloss or not
+    private static final int GLOSS = 10;              // how far round (in pixels, twice over) a gloss is gathered from
+    private static final int RIM = 2;                 // pixels this near a sure part of the logo aren't gloss
+    private static final int EDGE_REACH = 3;          // how far from an edge pixel the logo's inside colour is looked for
 
     private Logos() { }
 
@@ -59,7 +67,7 @@ final class Logos {
     /** The same on plain pixels (ARGB, W x H): the logo's pixels, with its width and height put in size. */
     static int[] cutPixels(int[] px, int[] size) {
         int w = W, h = H, n = w * h;
-        float[] r = new float[n], g = new float[n], b = new float[n], key = new float[n];
+        float[] r = new float[n], g = new float[n], b = new float[n], key = new float[n], alpha = key;
         int edgeCount = 0, clear = 0;
         for (int i = 0; i < n; i++) {
             int c = px[i];
@@ -81,32 +89,61 @@ final class Logos {
             float[][] t = smooth(top), bo = smooth(bottom), l = smooth(left), ri = smooth(right);
             int good = near(top, t) + near(bottom, bo) + near(left, l) + near(right, ri);
             if (good < FLAT * (2 * w + 2 * h)) return null;
-            float[] bg = new float[3], c00 = new float[3], c10 = new float[3], c01 = new float[3], c11 = new float[3];
+            float[] c00 = new float[3], c10 = new float[3], c01 = new float[3], c11 = new float[3];
             for (int k = 0; k < 3; k++) { // the corners, where two edges meet
                 c00[k] = (t[0][k] + l[0][k]) / 2;
                 c10[k] = (t[w - 1][k] + ri[0][k]) / 2;
                 c01[k] = (bo[0][k] + l[h - 1][k]) / 2;
                 c11[k] = (bo[w - 1][k] + ri[h - 1][k]) / 2;
             }
+            float[][] bg = new float[3][n];
             for (int y = 0; y < h; y++) {
                 float v = y / (float) (h - 1);
                 for (int x = 0; x < w; x++) {
                     float u = x / (float) (w - 1);
                     for (int k = 0; k < 3; k++) {
-                        bg[k] = (1 - v) * t[x][k] + v * bo[x][k] + (1 - u) * l[y][k] + u * ri[y][k]
+                        bg[k][y * w + x] = (1 - v) * t[x][k] + v * bo[x][k] + (1 - u) * l[y][k] + u * ri[y][k]
                                 - ((1 - u) * (1 - v) * c00[k] + u * (1 - v) * c10[k] + (1 - u) * v * c01[k] + u * v * c11[k]);
                     }
-                    int i = y * w + x;
-                    float dr = r[i] - bg[0], dg = g[i] - bg[1], db = b[i] - bg[2];
-                    float d = (float) Math.sqrt(dr * dr + dg * dg + db * db);
-                    float a = Math.max(0f, Math.min(1f, (d - KEY_LO) / KEY_SPAN)) * ((px[i] >>> 24) / 255f);
-                    key[i] = a;
-                    // A soft edge is part logo, part background: take the background's share out of its colour.
-                    float safe = Math.max(a, 0.001f);
-                    r[i] = clamp((r[i] - bg[0] * (1 - a)) / safe);
-                    g[i] = clamp((g[i] - bg[1] * (1 - a)) / safe);
-                    b[i] = clamp((b[i] - bg[2] * (1 - a)) / safe);
                 }
+            }
+            float[][] rgb = {r, g, b};
+            gloss(rgb, bg, w, h);
+            gloss(rgb, bg, w, h); // again, with the logo now told apart from the gloss better
+            float[] d = new float[n], around = new float[2];
+            alpha = new float[n];
+            for (int i = 0; i < n; i++) d[i] = distance(rgb, bg, i);
+            // The logo's inside: pixels that, with all those touching them, are logo for sure.
+            boolean[] inside = new boolean[n];
+            for (int i = 0; i < n; i++) {
+                around(d, i, w, h, 1, around);
+                inside[i] = around[0] > KEY_LO + KEY_SPAN;
+            }
+            float[] fill = new float[3];
+            for (int i = 0; i < n; i++) {
+                float seen = (px[i] >>> 24) / 255f;
+                float a = Math.max(0f, Math.min(1f, (d[i] - KEY_LO) / KEY_SPAN));
+                key[i] = a * seen; // what the tests below go by
+                float part = a, shown = a;
+                if (a > 0f && !inside[i] && insideColour(rgb, inside, i, w, h, fill)) {
+                    // The edge of a solid part of the logo: how much of the pixel is logo, measured against the
+                    // colour inside it, not a fixed step. A blend half way to a red button is half red, not a solid
+                    // pink, so no rim of the old background is left round it. Shown a little fuller, so it keeps its
+                    // weight. (Thin lines, with no inside, stay as they were.)
+                    float fr = fill[0] - bg[0][i], fg = fill[1] - bg[1][i], fb = fill[2] - bg[2][i];
+                    float len = fr * fr + fg * fg + fb * fb;
+                    if (len > (KEY_LO + KEY_SPAN) * (KEY_LO + KEY_SPAN)) {
+                        float along = ((r[i] - bg[0][i]) * fr + (g[i] - bg[1][i]) * fg + (b[i] - bg[2][i]) * fb) / len;
+                        part = Math.max(0f, Math.min(1f, along));
+                        shown = 1f - (1f - part) * (1f - part);
+                    }
+                }
+                alpha[i] = shown * seen;
+                // Part logo, part background: take the background's share out of its colour.
+                float safe = Math.max(part, 0.001f);
+                r[i] = clamp((r[i] - bg[0][i] * (1 - part)) / safe);
+                g[i] = clamp((g[i] - bg[1][i] * (1 - part)) / safe);
+                b[i] = clamp((b[i] - bg[2][i] * (1 - part)) / safe);
             }
         }
 
@@ -144,12 +181,122 @@ final class Logos {
             float sat = mx > 0 ? (mx - mn) / Math.max(mx, 1f) : 0f;
             float lum = 0.2126f * cr + 0.7152f * cg + 0.0722f * cb;
             if (sat < 0.3f && lum < 150f) cr = cg = cb = 255f - lum * 0.35f; // dark greys turn light; colours stay
-            int a = Math.round(key[i] * 255f);
+            int a = Math.round(alpha[i] * 255f);
             out[(y - y0) * bw + (x - x0)] = a << 24 | Math.round(cr) << 16 | Math.round(cg) << 8 | Math.round(cb);
         }
         size[0] = bw;
         size[1] = bh;
         return out;
+    }
+
+    /** How far pixel i is from the background, in RGB. */
+    private static float distance(float[][] rgb, float[][] bg, int i) {
+        float dr = rgb[0][i] - bg[0][i], dg = rgb[1][i] - bg[1][i], db = rgb[2][i] - bg[2][i];
+        return (float) Math.sqrt(dr * dr + dg * dg + db * db);
+    }
+
+    /**
+     * Adds to the background what the edges can't show: a soft change inside the banner, like a gloss or a glow across
+     * it. The pixels that aren't logo for sure (nor next to it) give how far they are from the background; that's
+     * smoothed and filled in under the logo from round it. Where there's little background round, as in the middle of
+     * a big logo, the patch stays as it was.
+     */
+    private static void gloss(float[][] rgb, float[][] bg, int w, int h) {
+        int n = w * h;
+        boolean[] sure = new boolean[n];
+        for (int i = 0; i < n; i++) sure[i] = distance(rgb, bg, i) > SURE;
+        float[] weight = new float[n], tmp = new float[n];
+        float[][] diff = new float[3][n];
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                boolean near = false;
+                for (int dy = -RIM; dy <= RIM && !near; dy++) {
+                    int yy = y + dy;
+                    if (yy < 0 || yy >= h) continue;
+                    for (int dx = -RIM; dx <= RIM; dx++) {
+                        int xx = x + dx;
+                        if (xx >= 0 && xx < w && sure[yy * w + xx]) { near = true; break; }
+                    }
+                }
+                if (near) continue;
+                int i = y * w + x;
+                weight[i] = 1f;
+                for (int k = 0; k < 3; k++) diff[k][i] = rgb[k][i] - bg[k][i];
+            }
+        }
+        for (int pass = 0; pass < 2; pass++) {
+            blur(weight, tmp, w, h);
+            for (int k = 0; k < 3; k++) blur(diff[k], tmp, w, h);
+        }
+        for (int i = 0; i < n; i++) {
+            float wt = weight[i];
+            if (wt < 0.001f) continue;
+            float trust = Math.min(1f, wt / 0.25f);
+            for (int k = 0; k < 3; k++) bg[k][i] += diff[k][i] / wt * trust;
+        }
+    }
+
+    /** A box blur GLOSS pixels each way, along rows and then columns; outside the banner counts as nothing. */
+    private static void blur(float[] v, float[] tmp, int w, int h) {
+        float scale = 1f / (2 * GLOSS + 1);
+        for (int y = 0; y < h; y++) {
+            int row = y * w;
+            float sum = 0;
+            for (int x = -GLOSS; x < w; x++) {
+                if (x + GLOSS < w) sum += v[row + x + GLOSS];
+                if (x >= 0) tmp[row + x] = sum * scale;
+                if (x - GLOSS >= 0) sum -= v[row + x - GLOSS];
+            }
+        }
+        for (int x = 0; x < w; x++) {
+            float sum = 0;
+            for (int y = -GLOSS; y < h; y++) {
+                if (y + GLOSS < h) sum += tmp[(y + GLOSS) * w + x];
+                if (y >= 0) v[y * w + x] = sum * scale;
+                if (y - GLOSS >= 0) sum -= tmp[(y - GLOSS) * w + x];
+            }
+        }
+    }
+
+    /** The nearest and farthest from the background within reach of pixel i, into out[0] and out[1]. */
+    private static void around(float[] d, int i, int w, int h, int reach, float[] out) {
+        int x = i % w, y = i / w;
+        float lo = Float.MAX_VALUE, hi = 0f;
+        for (int dy = -reach; dy <= reach; dy++) {
+            int yy = y + dy;
+            if (yy < 0 || yy >= h) continue;
+            for (int dx = -reach; dx <= reach; dx++) {
+                int xx = x + dx;
+                if (xx < 0 || xx >= w) continue;
+                float v = d[yy * w + xx];
+                if (v < lo) lo = v;
+                if (v > hi) hi = v;
+            }
+        }
+        out[0] = lo;
+        out[1] = hi;
+    }
+
+    /** The logo's colour inside, within EDGE_REACH of pixel i (averaged), into out; false if there's no inside near. */
+    private static boolean insideColour(float[][] rgb, boolean[] inside, int i, int w, int h, float[] out) {
+        int x = i % w, y = i / w, count = 0;
+        out[0] = out[1] = out[2] = 0f;
+        for (int dy = -EDGE_REACH; dy <= EDGE_REACH; dy++) {
+            int yy = y + dy;
+            if (yy < 0 || yy >= h) continue;
+            for (int dx = -EDGE_REACH; dx <= EDGE_REACH; dx++) {
+                int xx = x + dx;
+                if (xx < 0 || xx >= w || !inside[yy * w + xx]) continue;
+                int j = yy * w + xx;
+                out[0] += rgb[0][j];
+                out[1] += rgb[1][j];
+                out[2] += rgb[2][j];
+                count++;
+            }
+        }
+        if (count == 0) return false;
+        for (int k = 0; k < 3; k++) out[k] /= count;
+        return true;
     }
 
     /** One edge's colours along its length: the top or bottom EDGE rows (rows) or left or right columns, averaged. */
