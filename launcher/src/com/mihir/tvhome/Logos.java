@@ -20,7 +20,8 @@ import java.util.Arrays;
  * logo. At the logo's edge, how much is logo is measured against the logo's own colour close by, so no rim of the old
  * background is left round it (a pink ring round a red button). A banner with busy edges (a photo), or one whose
  * "logo" fills it, is a picture: the tile shows the banner smaller instead (Art).
- * Dark greys in a logo turn light, so a black wordmark from a white banner can be read on dark glass.
+ * Dark greys in a logo turn light, so a black wordmark from a white banner can be read on dark glass; but what's
+ * inside a solid shape stays as the banner has it, a cat's dark eyes or YouTube's white play sign (keepInside).
  * The numbers were tried by running this class on a computer over the banners from David's TVs (and a glossy dark
  * one rebuilt from a photo of his TV).
  */
@@ -38,6 +39,10 @@ final class Logos {
     private static final int GLOSS = 10;              // how far round (in pixels, twice over) a gloss is gathered from
     private static final int RIM = 2;                 // pixels this near a sure part of the logo aren't gloss
     private static final int EDGE_REACH = 3;          // how far from an edge pixel the logo's inside colour is looked for
+    private static final int HOLE_SHAPE = 300;        // a shape this big (pixels) or bigger can have holes filled...
+    private static final float HOLE_THICK = 12f;      // ...if it's this thick somewhere (a head or a button, not a
+    private static final float HOLE_SQUARE = 1.6f;    // letter's stroke), about as wide as tall (not a word)...
+    private static final float HOLE_MAX = 0.15f;      // ...and the hole is at most this much of it, like a cat's eyes
 
     private Logos() { }
 
@@ -173,6 +178,7 @@ final class Logos {
         }
         if (soft > MAX_SOFT * Math.max(1, solid)) return null;   // mostly half-see-through: a picture too
 
+        boolean[] kept = keepInside(px, alpha, r, g, b, w, h);
         int[] out = new int[bw * bh];
         for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) {
             int i = y * w + x;
@@ -180,13 +186,176 @@ final class Logos {
             float mx = Math.max(cr, Math.max(cg, cb)), mn = Math.min(cr, Math.min(cg, cb));
             float sat = mx > 0 ? (mx - mn) / Math.max(mx, 1f) : 0f;
             float lum = 0.2126f * cr + 0.7152f * cg + 0.0722f * cb;
-            if (sat < 0.3f && lum < 150f) cr = cg = cb = 255f - lum * 0.35f; // dark greys turn light; colours stay
+            if (!kept[i] && sat < 0.3f && lum < 150f) cr = cg = cb = 255f - lum * 0.35f; // dark greys turn light
             int a = Math.round(alpha[i] * 255f);
             out[(y - y0) * bw + (x - x0)] = a << 24 | Math.round(cr) << 16 | Math.round(cg) << 8 | Math.round(cb);
         }
         size[0] = bw;
         size[1] = bh;
         return out;
+    }
+
+    /**
+     * Keeps the insides of shapes as the banner has them. A hole the background's colour left inside a solid shape
+     * (a cat's dark eyes, the white play sign in YouTube's red button) is filled again with the banner's own colours,
+     * its edge too: a hole is a see-through part the banner's edge can't be reached from, and it's only filled when
+     * the shape round it is big, thick somewhere and about as wide as tall (a head or a button, not a word, so the
+     * insides of letters stay see-through) and much bigger than the hole. And dark details that sit inside a lighter
+     * shape (eyes drawn in black, "PRO" on a yellow badge) stay dark instead of turning light like a black wordmark.
+     * Returns which pixels keep the banner's own colours.
+     */
+    private static boolean[] keepInside(int[] px, float[] alpha, float[] r, float[] g, float[] b, int w, int h) {
+        int n = w * h;
+        boolean[] kept = new boolean[n];
+        // The see-through pixels reachable from the banner's edge are outside; any others are in holes.
+        byte[] kind = new byte[n]; // 0 solid, 1 see-through, 2 outside
+        for (int i = 0; i < n; i++) if (alpha[i] < 0.5f) kind[i] = 1;
+        int[] queue = new int[n];
+        int head = 0, tail = 0;
+        for (int i = 0; i < n; i++) {
+            int x = i % w, y = i / w;
+            if ((x == 0 || y == 0 || x == w - 1 || y == h - 1) && kind[i] == 1) { kind[i] = 2; queue[tail++] = i; }
+        }
+        while (head < tail) {
+            int i = queue[head++], x = i % w, y = i / w;
+            if (x > 0 && kind[i - 1] == 1) { kind[i - 1] = 2; queue[tail++] = i - 1; }
+            if (x < w - 1 && kind[i + 1] == 1) { kind[i + 1] = 2; queue[tail++] = i + 1; }
+            if (y > 0 && kind[i - w] == 1) { kind[i - w] = 2; queue[tail++] = i - w; }
+            if (y < h - 1 && kind[i + w] == 1) { kind[i + w] = 2; queue[tail++] = i + w; }
+        }
+        // The solid shapes (8-connected), how big each is, and how far each pixel is from its edge (chamfer 3-4).
+        int[] shape = new int[n];
+        java.util.Arrays.fill(shape, -1);
+        int shapes = 0;
+        int[] area = new int[n], wide = new int[n], tall = new int[n];
+        for (int i = 0; i < n; i++) {
+            if (kind[i] != 0 || shape[i] >= 0) continue;
+            head = 0;
+            tail = 0;
+            queue[tail++] = i;
+            shape[i] = shapes;
+            while (head < tail) {
+                int j = queue[head++], x = j % w, y = j / w;
+                for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+                    int xx = x + dx, yy = y + dy;
+                    if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+                    int k = yy * w + xx;
+                    if (kind[k] == 0 && shape[k] < 0) { shape[k] = shapes; queue[tail++] = k; }
+                }
+            }
+            int left = w, right = 0, top = h, bottom = 0;
+            for (int q = 0; q < tail; q++) {
+                int x = queue[q] % w, y = queue[q] / w;
+                left = Math.min(left, x);
+                right = Math.max(right, x);
+                top = Math.min(top, y);
+                bottom = Math.max(bottom, y);
+            }
+            wide[shapes] = right - left + 1;
+            tall[shapes] = bottom - top + 1;
+            area[shapes++] = tail;
+        }
+        float[] depth = new float[n];
+        float far = 1e9f;
+        for (int i = 0; i < n; i++) depth[i] = kind[i] == 0 ? far : 0f;
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+            int i = y * w + x;
+            if (depth[i] == 0f) continue;
+            float d = Math.min(x > 0 ? depth[i - 1] + 3 : 3, y > 0 ? depth[i - w] + 3 : 3);
+            if (x > 0 && y > 0) d = Math.min(d, depth[i - w - 1] + 4);
+            if (x < w - 1 && y > 0) d = Math.min(d, depth[i - w + 1] + 4);
+            depth[i] = Math.min(depth[i], d);
+        }
+        for (int y = h - 1; y >= 0; y--) for (int x = w - 1; x >= 0; x--) {
+            int i = y * w + x;
+            if (depth[i] == 0f) continue;
+            float d = Math.min(x < w - 1 ? depth[i + 1] + 3 : 3, y < h - 1 ? depth[i + w] + 3 : 3);
+            if (x < w - 1 && y < h - 1) d = Math.min(d, depth[i + w + 1] + 4);
+            if (x > 0 && y < h - 1) d = Math.min(d, depth[i + w - 1] + 4);
+            depth[i] = Math.min(depth[i], d);
+        }
+        float[] thick = new float[shapes];
+        for (int i = 0; i < n; i++) if (shape[i] >= 0) thick[shape[i]] = Math.max(thick[shape[i]], depth[i] / 3f);
+        // Each hole: the shape round it (the one it touches most), and whether to fill it.
+        boolean[] seen = new boolean[n];
+        int[] touch = new int[Math.max(1, shapes)];
+        for (int i = 0; i < n; i++) {
+            if (kind[i] != 1 || seen[i]) continue;
+            head = 0;
+            tail = 0;
+            queue[tail++] = i;
+            seen[i] = true;
+            while (head < tail) {
+                int j = queue[head++], x = j % w, y = j / w;
+                int[] next = {x > 0 ? j - 1 : -1, x < w - 1 ? j + 1 : -1, y > 0 ? j - w : -1, y < h - 1 ? j + w : -1};
+                for (int k : next) {
+                    if (k < 0) continue;
+                    if (kind[k] == 1 && !seen[k]) { seen[k] = true; queue[tail++] = k; }
+                    else if (kind[k] == 0) touch[shape[k]]++;
+                }
+            }
+            int best = -1;
+            for (int sIdx = 0; sIdx < shapes; sIdx++) {
+                if (touch[sIdx] > 0 && (best < 0 || touch[sIdx] > touch[best])) best = sIdx;
+                touch[sIdx] = 0;
+            }
+            if (best < 0 || area[best] < HOLE_SHAPE || thick[best] < HOLE_THICK || tail > HOLE_MAX * area[best]
+                    || wide[best] > HOLE_SQUARE * tall[best] || tall[best] > HOLE_SQUARE * wide[best]) continue;
+            // Fill it, and its soft edge (not where it also meets the outside), with the banner's own colours.
+            for (int q = 0; q < tail; q++) {
+                int j = queue[q], x = j % w, y = j / w;
+                for (int dy = -2; dy <= 2; dy++) for (int dx = -2; dx <= 2; dx++) {
+                    int xx = x + dx, yy = y + dy;
+                    if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+                    int k = yy * w + xx;
+                    if (kept[k] || (kind[k] == 0 && alpha[k] >= 0.999f) || nearOutside(kind, xx, yy, w, h)) continue;
+                    int c = px[k];
+                    alpha[k] = (c >>> 24) / 255f;
+                    r[k] = (c >> 16) & 255;
+                    g[k] = (c >> 8) & 255;
+                    b[k] = c & 255;
+                    kept[k] = true;
+                }
+            }
+        }
+        // Dark details: each patch of solid dark grey (what would turn light) that touches nothing see-through.
+        java.util.Arrays.fill(seen, false);
+        for (int i = 0; i < n; i++) {
+            if (seen[i] || !darkGrey(alpha, r, g, b, kept, i)) continue;
+            head = 0;
+            tail = 0;
+            queue[tail++] = i;
+            seen[i] = true;
+            boolean outside = false;
+            while (head < tail) {
+                int j = queue[head++], x = j % w, y = j / w;
+                for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+                    int xx = x + dx, yy = y + dy;
+                    if (xx < 0 || yy < 0 || xx >= w || yy >= h) { outside = true; continue; }
+                    int k = yy * w + xx;
+                    if (kind[k] != 0 && !kept[k]) outside = true; // at the logo's edge, or a letter's inside
+                    else if (!seen[k] && darkGrey(alpha, r, g, b, kept, k)) { seen[k] = true; queue[tail++] = k; }
+                }
+            }
+            if (!outside) for (int q = 0; q < tail; q++) kept[queue[q]] = true;
+        }
+        return kept;
+    }
+
+    /** A pixel of the logo that would turn light: solid enough, grey and dark (see the end of cutPixels). */
+    private static boolean darkGrey(float[] alpha, float[] r, float[] g, float[] b, boolean[] kept, int i) {
+        if (kept[i] || alpha[i] < 0.5f) return false;
+        float mx = Math.max(r[i], Math.max(g[i], b[i])), mn = Math.min(r[i], Math.min(g[i], b[i]));
+        float sat = mx > 0 ? (mx - mn) / Math.max(mx, 1f) : 0f;
+        return sat < 0.3f && 0.2126f * r[i] + 0.7152f * g[i] + 0.0722f * b[i] < 150f;
+    }
+
+    private static boolean nearOutside(byte[] kind, int x, int y, int w, int h) {
+        for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+            int xx = x + dx, yy = y + dy;
+            if (xx >= 0 && yy >= 0 && xx < w && yy < h && kind[yy * w + xx] == 2) return true;
+        }
+        return false;
     }
 
     /** How far pixel i is from the background, in RGB. */

@@ -15,14 +15,15 @@ import android.graphics.drawable.Drawable;
 import android.view.View;
 
 /**
- * Settings > Dock > Band: Glass. A soft, blurred copy of the background behind the dock, cut to the band's shape, with
- * a light dark tint, a faint sheen along the top and a thin bright edge, like frosted glass. Home hands it a small
- * blurred copy of each new background; it lines that up with wherever the band is on screen, Photo motion included.
+ * Settings > Dock > Band: Glass. A soft, blurred copy of the background behind the dock, cut to the band's shape, like
+ * smoked glass: as dark as the screen round it (the scrim over the photos, and Dimming) and a little darker again, its
+ * colours a little muted, with a faint sheen along the top and a thin bright edge. Home hands it a small blurred copy
+ * of each new background; it lines that up with wherever the band is on screen, Photo motion included.
  */
 final class Glass extends Drawable {
     private final View host, screen, moving;   // the dock's row, the screen it's on, and the photos' box
     private final Paint picture = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
-    private final Paint tint = new Paint(), sheen = new Paint(), edge = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint shade = new Paint(), sheen = new Paint(), edge = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path shape = new Path();
     private final RectF box = new RectF();
     private final Rect src = new Rect();
@@ -32,15 +33,29 @@ final class Glass extends Drawable {
     private float mix = 1f, radius;
     private ValueAnimator fade;
     private int sheenTop = Integer.MIN_VALUE, sheenHeight = -1;
+    private float shadeTop = Float.NaN, shadeHeight = -1, shadeScreen = -1, scrimAlpha = 1f, dimAlpha = 0f;
+
+    /** The scrim over the photos, top to bottom (Home draws it with these), so the glass is as dark as round it. */
+    static final int[] SCRIM = {0xB3000000, 0x40000000, 0x26000000, 0x8C000000, 0xE6000000};
+    /** And this much darker again, like smoked glass, so the logos on it stand out. */
+    private static final float SMOKE = 0.25f;
 
     Glass(View host, View screen, View moving, float edgeWidth) {
         this.host = host;
         this.screen = screen;
         this.moving = moving;
-        tint.setColor(0x70000000); // dark enough that the logos on it stand out, like smoked glass
         edge.setStyle(Paint.Style.STROKE);
         edge.setStrokeWidth(edgeWidth);
-        edge.setColor(0x38FFFFFF);
+        edge.setColor(0x2EFFFFFF);
+    }
+
+    /** How the screen round the band is darkened: the scrim's alpha (Dimming: Light lightens it) and Dimming's own. */
+    void setShade(float scrim, float dim) {
+        if (scrim == scrimAlpha && dim == dimAlpha) return;
+        scrimAlpha = scrim;
+        dimAlpha = dim;
+        shadeHeight = -1;
+        invalidateSelf();
     }
 
     void setRadius(float r) {
@@ -87,7 +102,8 @@ final class Glass extends Drawable {
         place();
         if (before != null && mix < 1f) drawBehind(c, before, 255, beforeMoves);
         if (now != null) drawBehind(c, now, before != null && mix < 1f ? Math.round(255 * mix) : 255, nowMoves);
-        c.drawRect(box, tint);
+        updateShade(b);
+        c.drawRect(box, shade);
         if (sheenTop != b.top || sheenHeight != b.height()) { // made again only when the band changes size
             sheenTop = b.top;
             sheenHeight = b.height();
@@ -99,6 +115,33 @@ final class Glass extends Drawable {
         float half = edge.getStrokeWidth() / 2f;
         box.inset(half, half);
         c.drawRoundRect(box, r - half, r - half, edge);
+    }
+
+    /** The darkening over the band, top to bottom: the scrim and Dimming where the band is on screen, then SMOKE. */
+    private void updateShade(Rect b) {
+        float sh = screen.getHeight();
+        if (shadeTop == hostY && shadeHeight == b.height() && shadeScreen == sh) return;
+        shadeTop = hostY;
+        shadeHeight = b.height();
+        shadeScreen = sh;
+        int n = 6;
+        int[] colors = new int[n];
+        float[] at = new float[n];
+        for (int i = 0; i < n; i++) {
+            at[i] = i / (float) (n - 1);
+            float scrim = scrimAt(sh > 0 ? (hostY + at[i] * b.height()) / sh : 1f) * scrimAlpha;
+            float dark = 1f - (1f - scrim) * (1f - dimAlpha) * (1f - SMOKE);
+            colors[i] = Math.round(dark * 255f) << 24;
+        }
+        shade.setShader(new LinearGradient(0, b.top, 0, b.bottom, colors, at, Shader.TileMode.CLAMP));
+    }
+
+    /** The scrim's darkness (0 to 1) a fraction f of the way down the screen, as its gradient spreads SCRIM evenly. */
+    private static float scrimAt(float f) {
+        f = Math.max(0f, Math.min(1f, f)) * (SCRIM.length - 1);
+        int i = Math.min((int) f, SCRIM.length - 2);
+        float a = (SCRIM[i] >>> 24) / 255f, z = (SCRIM[i + 1] >>> 24) / 255f;
+        return a + (z - a) * (f - i);
     }
 
     /** The part of the screen copy that's behind the band, undoing Photo motion's zoom (about the centre) and drift. */
@@ -166,7 +209,7 @@ final class Glass extends Drawable {
         return out;
     }
 
-    /** Blurs an already small picture (three box blurs, about a Gaussian's worth) and gives the colour a lift. */
+    /** Blurs an already small picture (three box blurs, about a Gaussian's worth) and mutes the colour a little. */
     static Bitmap blurSmall(Bitmap small) {
         int w = small.getWidth(), h = small.getHeight();
         int[] px = new int[w * h];
@@ -177,13 +220,13 @@ final class Glass extends Drawable {
         return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888);
     }
 
-    /** A little more colour, the way frosted glass looks against a picture. */
+    /** A little less colour, the way frosted glass mutes a bright picture behind it. */
     private static int lift(int c) {
         int r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
         int grey = (r * 30 + g * 59 + b * 11) / 100;
-        r = clamp(grey + (r - grey) * 13 / 10);
-        g = clamp(grey + (g - grey) * 13 / 10);
-        b = clamp(grey + (b - grey) * 13 / 10);
+        r = clamp(grey + (r - grey) * 85 / 100);
+        g = clamp(grey + (g - grey) * 85 / 100);
+        b = clamp(grey + (b - grey) * 85 / 100);
         return 0xFF000000 | (r << 16) | (g << 8) | b;
     }
 

@@ -22,6 +22,7 @@ foreach ($dir in @($script:StateDir, $script:ShotsDir, $script:LogsDir, $script:
 
 $script:Adb     = $null
 $script:Serial  = $null
+$script:NotThisTv = @()   # TVs the user said aren't the one to use, this run
 $script:LogFile = $null
 $script:AdbExit = 0
 $script:Utf8    = New-Object System.Text.UTF8Encoding($false)
@@ -376,13 +377,13 @@ function Wait-Authorized {
 }
 
 function Resolve-ReadyDevice {
-    # Picks the TV among connected devices. Waits for the "Allow" prompt if needed.
-    $devs = @(Get-AdbDevices)
+    # Picks the TV among connected devices (not one the user said isn't it). Waits for the "Allow" prompt if needed.
+    $devs = @(Get-AdbDevices | Where-Object { $script:NotThisTv -notcontains $_.Serial })
     $ready = @($devs | Where-Object { $_.State -eq 'device' })
     $waiting = @($devs | Where-Object { $_.State -eq 'unauthorized' -or $_.State -eq 'authorizing' -or $_.State -eq 'connecting' })
     if ($ready.Count -eq 0 -and $waiting.Count -gt 0) {
         [void](Wait-Authorized $waiting[0].Serial)
-        $ready = @(Get-AdbDevices | Where-Object { $_.State -eq 'device' })
+        $ready = @(Get-AdbDevices | Where-Object { $_.State -eq 'device' -and $script:NotThisTv -notcontains $_.Serial })
     }
     if ($ready.Count -eq 0) { return $null }
     $facts = @()
@@ -391,13 +392,14 @@ function Resolve-ReadyDevice {
         $f = Get-DeviceFacts $d.Serial
         $key = $f.SerialNo
         if (-not $key) { $key = $d.Serial }
-        if ($seen.ContainsKey($key)) { continue }
+        if ($seen.ContainsKey($key) -or ($script:NotThisTv -contains $key)) { continue }
         $seen[$key] = $true
         $kind = 'not a TV'
         if ($f.IsTv) { $kind = 'TV' }
         $f.Label = ('{0}   {1}   ({2})' -f $f.Model, $d.Serial, $kind)
         $facts += $f
     }
+    if ($facts.Count -eq 0) { return $null }
     $tvs = @($facts | Where-Object { $_.IsTv })
     if ($tvs.Count -eq 1) { return $tvs[0].Serial }
     if ($tvs.Count -eq 0 -and $facts.Count -eq 1) {
@@ -411,6 +413,25 @@ function Resolve-ReadyDevice {
     $pick = Select-FromList $pool 'Number of the TV to use'
     if ($pick) { return $pick.Serial }
     return $null
+}
+
+function Confirm-TvChoice {
+    # A TV this folder hasn't used before is named, and only used if the user says it's the one. Another TV on the
+    # network that's already allowed (set up from another folder) is never changed by mistake.
+    param([string]$Serial, $Saved)
+    $facts = Get-DeviceFacts $Serial
+    $key = $facts.SerialNo
+    if (-not $key) { $key = $Serial }
+    if ($Saved['serialno'] -and $Saved['serialno'] -eq $facts.SerialNo) { return $true }
+    $name = $facts.Model
+    if (-not $name) { $name = 'TV' }
+    Say ''
+    Say ('Found this TV: ' + $name + '   (' + $Serial + ')') 'White'
+    if (Confirm-Yes ('Is the ' + $name + ' the TV you want to use? Y for yes, N to find another')) { return $true }
+    $script:NotThisTv += @($key, $Serial)
+    [void](Invoke-AdbRaw -ArgList @('disconnect', $Serial))
+    Say ('   OK, leaving the ' + $name + ' alone.')
+    return $false
 }
 
 function Save-TvChoice {
@@ -430,7 +451,8 @@ function Save-TvChoice {
 
 function Show-AdbHelp {
     Say ''
-    Say 'No TV with ADB turned on has answered yet. On the TV:' 'Yellow'
+    if ($script:NotThisTv.Count -gt 0) { Say 'To use another TV, turn ADB on there. On that TV:' 'Yellow' }
+    else { Say 'No TV with ADB turned on has answered yet. On the TV:' 'Yellow' }
     Say '  1. Settings > System > About: select "Android TV OS build" 7 times ("You are now a developer").'
     Say '     (Older Android TV: Settings > Device Preferences > About > Build.)'
     Say '  2. Settings > System > Developer options:'
@@ -527,7 +549,7 @@ function Connect-Tv {
             if ($already.Count -eq 0 -or $round -gt 1) { Find-AndConnect $saved }
         }
         $serial = Resolve-ReadyDevice
-        if ($serial) {
+        if ($serial -and (Confirm-TvChoice $serial $saved)) {
             Save-TvChoice $serial
             return $serial
         }

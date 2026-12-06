@@ -1,5 +1,5 @@
 {
- "about": "Online backgrounds for Settings > Background. Each category takes turns through what its sources list. A source is a folder of a public GitHub repo ('repo', 'branch', 'path'; listed with GitHub's API once a day) or a JSON list of pictures ('list': owner/repo@branch:path or an https URL, fetched every 3 days; 'url' and 'title' name the fields to use, 'a|b' meaning the first one set), a search of NASA's image library ('nasa': the search's query string, 'pages' of 100) or a Wikimedia Commons category ('commons'), both also fetched every 3 days. 'only' keeps file names (or titles) with one of those words, 'skip' drops them; every category also drops 'skip_all'. '@name' stands for the word list of that name in 'words'. 'cover' (owner/repo@branch:path or an https URL) is the card's picture.",
+ "about": "Online backgrounds for Settings > Background. Each category takes turns through what its sources list. A source is a folder of a public GitHub repo ('repo', 'branch', 'path'; listed with GitHub's API once a day) or a JSON list of pictures ('list': owner/repo@branch:path or an https URL, fetched every 3 days; 'url' and 'title' name the fields to use, 'a|b' meaning the first one set), a search of NASA's image library ('nasa': the search's query string, 'pages' of 100) or Wikimedia Commons ('commons': a category, 'Category:…', or a search of its files, such as 'deepcat:\"Black cats\" filew:>3839' for a category and its subcategories, 4K wide and up; 'min_width' keeps only pictures at least that wide), both also fetched every 3 days. 'only' keeps file names (or titles) with one of those words, 'skip' drops them; every category also drops 'skip_all'. '@name' stands for the word list of that name in 'words'. 'cover' (owner/repo@branch:path or an https URL) is the card's picture.",
  "skip_all": "girl|girls|woman|women|man|men|boy|boys|person|people|child|children|kid|kids|couple|lady|guy|face|faces|character|characters|human|body|hand|hands|skull|skulls|gun|guns|sword|swords|weapon|weapons|blood|gore|dead|death|corpse|zombie|demon|devil|monster|ghost|scary|horror|nude|naked|bikini|lingerie|underwear|sexy|hentai|ecchi|waifu|nsfw|kiss|lying|bed|pool|swimsuit|uniform|dress|skirt",
  "words": {
   "bing_skip": "festival|festivals|parade|parades|carnival|crowd|crowds|crowded|dancer|dancers|dancing|wedding|soldier|soldiers|war|battle|battlefield|memorial|cemetery|grave|graves|tomb|tombs|spider|spiders|tarantula|snake|snakes|viper|python|cobra|scorpion|scorpions|surfer|surfers|surfing|skier|skiers|skiing|snowboarder|climber|climbers|climbing|hiker|hikers|runner|runners|cyclist|cyclists|rider|riders|swimmer|swimmers|diver|divers|kayak|kayaks|kayaking|kayaker|kayakers|canoe|canoeing|paddler|paddlers|paddleboarders|rafting|snorkeler|snorkelers|skaters|skating|performer|performers|monk|monks|pilgrim|pilgrims|worshippers|fans|player|players|athlete|athletes|racer|racers|race|racing|marathon|tourists|visitors|spectators|portrait|bust|mummy|mummies|halloween|witch|bones|fossil|fossils|insect|insects|wasp|hornet|cockroach|worm|worms|leech|tick|ticks|hunting|hunter|hunters|bullfight|rodeo|protest|refugee|refugees|prison|jail|bomb|nuclear|president|presidents|king|queen|prince|princess|emperor|saint|pope|olympic|olympics|stadium|football|soccer|baseball|basketball|hockey|golf|tennis|cricket|rugby|skateboard|skateboarder|fishermen|fisherman|farmers|farmer|workers|worker|family|families|students|crew|sailors|sailor|band|musicians|musician|choir|chef|astronaut|astronauts|cowboy|cowboys|shepherd|herders|nomads|villagers|residents|locals|vendors",
@@ -315,6 +315,24 @@
      "repo": "makccr/wallpapers",
      "branch": "master",
      "path": "wallpapers/animals"
+    }
+   ]
+  },
+  {
+   "id": "black_cats",
+   "name": "Black cats & kittens",
+   "cover": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/08/1_chat_noir_01.jpg/1920px-1_chat_noir_01.jpg",
+   "note": "Black cats and kittens from Wikimedia Commons, all photographed in 4K or more, taking turns",
+   "sources": [
+    {
+     "commons": "deepcat:\"Black cats\" filew:>3839",
+     "pages": 3,
+     "min_width": 3840
+    },
+    {
+     "commons": "Category:Black cats",
+     "pages": 1,
+     "min_width": 3840
     }
    ]
   },

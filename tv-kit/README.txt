@@ -17,6 +17,9 @@ THEN: double-click TV-KIT.bat. It
     code, choose "Pair device with pairing code" on the TV and type the
     code here; when the TV asks "Allow debugging?", tick "Always allow"
     and choose Allow)
+  - names the TV it found and asks if it's the one, the first time in a
+    folder: N leaves it alone and looks for another. Use a new TV-Kit
+    folder for each TV; each folder keeps its own TV and backups.
   - backs everything up (backups\)
   - shows you exactly what it will turn off, and waits for Enter
   - turns off ads, tracking, junk, casting, Ambient mode and unused apps
@@ -35,17 +38,18 @@ ON THE TV, AFTERWARDS
     dock, move it left or right, or take it out of the dock.
   - Settings (top right) > Background picks what's behind Home: the
     built-in photos, pictures you send to the TV (Send Files to TV),
-    23 online categories (Bing's photo of the day since 2010 by
+    24 online categories (Bing's photo of the day since 2010 by
     subject - forests, mountains, night skies, hidden wonders and
-    more - Wikimedia's featured pictures, NASA's Earth from space,
-    wallpaper collections on GitHub, games, and moving scenes), one
+    more - Wikimedia's featured pictures, black cats and kittens in
+    4K, NASA's Earth from space, wallpaper collections on GitHub,
+    games, and moving scenes), one
     photo, or plain black. Hold OK on categories or single pictures
     to add them to "Your mix", which takes turns between all of them.
   - Settings fills the screen: Home shrinks into a live preview on the
     left. Moving onto a choice shows it there first; OK keeps it, Back
     leaves Home as it was. Look changes the dock and apps in one go
-    (Glass: logos on glass tiles; Classic: the full banners; Bold;
-    Minimal). Dock, App tiles, Outlines & focus, Clock, and Screen &
+    (Glass: logos on glass tiles; Classic: the full banners; or Bold).
+    Dock, App tiles, Outlines & focus, Clock, and Screen &
     text: the dock's size and band, how the apps look (logos, banners or
     icons, corners, spacing, names), the focused app's light or outline
     and its color, the clock's style (top left, big and centered, or

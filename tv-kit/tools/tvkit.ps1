@@ -276,7 +276,7 @@ try {
     Say 'Stays on: Google Assistant and voice search, the remote, Play Store, Settings and every other app.'
     if ($FasterAnimations) { Say 'Speed: animations at half length.' }
     if ($NatureScreensaver) { Say 'Screensaver: the launcher''s backgrounds (nature photos unless you pick others).' }
-    if (-not (Confirm-Go 'Go ahead?')) { Bad 'Stopped. Nothing on the TV was changed.'; exit 0 }
+    if (-not (Confirm-Go ('Go ahead on the ' + $info.Model + '?'))) { Bad 'Stopped. Nothing on the TV was changed.'; exit 0 }
 
     Step 'Turn off ads, tracking and junk'
     foreach ($item in $plan) {

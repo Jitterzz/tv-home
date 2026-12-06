@@ -71,26 +71,27 @@ Running it again later updates the launcher and keeps the dock you set on the TV
 - Clock, greeting, date and the weather top-left. Frosted pills top-right for **Wi-Fi** (shows the network name,
   or Ethernet) and **Settings**, plus **Inputs** on a TV with HDMI inputs, like a TCL (each HDMI port by name,
   with the device plugged into it, then Live TV) and **Update** when a newer version is out.
-- A dock of your favourite apps on a band of glass: each app's logo on its own glass tile, cut out of its
+- A dock of your favourite apps on a band of smoked glass, as dark as the screen round it and with the
+  background's colours muted: each app's logo on its own lighter glass tile, cut out of its
   banner (`Logos.java` works out the banner's background from its edges, plain or gradient, adds any soft
   gloss or glow across it, and takes it out, leaving clean edges with no rim of the old background; a
   banner that's a picture shows smaller instead), and a soft light on the one in focus. Its name
   appears above it. Press Down for every other app in a grid.
 - **Settings** fills the screen: Home shrinks into a live preview on the left and the settings are on a
   panel on the right. Moving onto a choice shows it on the preview first; OK keeps it, Back leaves Home as
-  it was. Sections: Look (Glass, Classic with the full banners and a white ring, Bold, Minimal: the dock and
-  apps in one go), Background, Dock, App tiles, Outlines & focus, Clock, Screen & text, TV settings
+  it was. Sections: Look (Glass, Classic with the full banners and a white ring, or Bold: the dock and apps
+  in one go), Background, Dock, App tiles, Outlines & focus, Clock, Screen & text, TV settings
   (shortcuts to Wi-Fi, Bluetooth, picture and sound, the screensaver, storage, apps, date and time,
   developer options, or all of the TV's settings) and Reset Home.
 - 12 nature photos crossfade every minute, with a scrim so text stays readable. Swap them in
   `launcher/assets/wallpapers/` (1920×1080 JPEGs, credits in `launcher/WALLPAPER-CREDITS.md`, names
   in `launcher/res/values/wallpapers.xml`). **Settings > Background** picks those, the pictures on the
-  TV (sent with Send Files to TV, or on a USB drive), 23 online categories, one picture, or plain black.
+  TV (sent with Send Files to TV, or on a USB drive), 24 online categories, one picture, or plain black.
   The online ones come from Bing's photo of the day (a public archive of every one since 2010: Around the
   world, Forests, Mountains, Waterfalls & lakes, Oceans & coasts, Night skies, Hidden wonders, From above,
   Deserts & canyons, Snow & ice, Animals, Cities & landmarks, Space, and World in motion, Bing's moving
-  backgrounds), Wikimedia Commons' featured pictures (Wikimedia's finest, and in the landscape, mountain,
-  coast and wonder categories), NASA's image library (Earth from space, and nebulas and galaxies in Space; public
+  backgrounds), Wikimedia Commons (its featured pictures in Wikimedia's finest, and in the landscape,
+  mountain, coast and wonder categories; Black cats & kittens, photographed in 4K or more), NASA's image library (Earth from space, and nebulas and galaxies in Space; public
   domain, no key) and public GitHub wallpaper repos (Landscapes, Nature, Painted worlds, Anime landscapes,
   Games, and Animated scenes and Games in motion, video loops); the sources and word filters are in
   `launcher/assets/backgrounds.json`. Hold OK on categories or single pictures to add them to **Your

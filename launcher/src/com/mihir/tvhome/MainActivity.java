@@ -277,6 +277,7 @@ public class MainActivity extends Activity {
                         | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
         setContentView(buildUi());
         loadApps();
+        leaveMinimal();
         applyLook(); // every look from Settings, then the apps
         watchInputs();
 
@@ -436,8 +437,7 @@ public class MainActivity extends Activity {
         homeLayer.addView(videoView, new FrameLayout.LayoutParams(-1, -1));
         // Scrim: darker at the top (clock, pills) and bottom (dock) so text stays readable.
         scrimView = new View(this);
-        scrimView.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0xB3000000, 0x40000000, 0x26000000, 0x8C000000, 0xE6000000}));
+        scrimView.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, Glass.SCRIM));
         homeLayer.addView(scrimView, new FrameLayout.LayoutParams(-1, -1));
         // Clock & screen > Dimming: Strong darkens the whole picture a little more (Light lightens the scrim).
         dimView = new View(this);
@@ -795,10 +795,10 @@ public class MainActivity extends Activity {
         });
         boolean banner = app.isBanner && !st.icons && !st.logos;
         GradientDrawable bg = new GradientDrawable();
-        if (st.logos) { // a pane of glass: a light frost and a thin bright edge over the band
+        if (st.logos) { // a pane of glass: a frost and a thin bright edge over the band, a step lighter than it
             bg.setCornerRadius(st.corner);
-            bg.setColor(0x17FFFFFF);
-            bg.setStroke(dp(1), 0x1FFFFFFF);
+            bg.setColor(0x21FFFFFF);
+            bg.setStroke(dp(1), 0x26FFFFFF);
         } else {
             bg.setColor(banner ? 0xFF1C1C1E : darken(app.color, 0.45f));
         }
@@ -823,7 +823,7 @@ public class MainActivity extends Activity {
 
         // Focus sheen and outline, drawn above the art.
         GradientDrawable sheenBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0x26FFFFFF, 0x00FFFFFF, 0x00FFFFFF});
+                new int[]{st.soft ? 0x14FFFFFF : 0x26FFFFFF, 0x00FFFFFF, 0x00FFFFFF});
         sheenBg.setCornerRadius(st.corner);
         View sheen = new View(this);
         sheen.setBackground(sheenBg);
@@ -831,9 +831,9 @@ public class MainActivity extends Activity {
         card.addView(sheen, new FrameLayout.LayoutParams(-1, -1));
         GradientDrawable ringBg = new GradientDrawable();
         ringBg.setCornerRadius(st.corner);
-        if (st.soft) {
-            ringBg.setColor(withAlpha(accent, 0.12f));
-            ringBg.setStroke(Math.max(1, st.ringWidth * 3 / 4), withAlpha(accent, 0.6f));
+        if (st.soft) { // a step lighter again and a light edge, so its logo still stands out
+            ringBg.setColor(withAlpha(accent, 0.06f));
+            ringBg.setStroke(Math.max(1, st.ringWidth * 3 / 4), withAlpha(accent, 0.5f));
         } else {
             ringBg.setStroke(st.ringWidth, withAlpha(accent, 0.9f));
         }
@@ -968,7 +968,7 @@ public class MainActivity extends Activity {
         String id = logoId(app);
         if (!logoBusy.add(id)) return;
         File dir = new File(getCacheDir(), "logos");
-        String name = id.replaceAll("[^A-Za-z0-9._-]", "_") + "-v2"; // v2: 1.6 cuts glossy banners and edges better
+        String name = id.replaceAll("[^A-Za-z0-9._-]", "_") + "-v3"; // v3: 1.7 keeps eyes and play signs inside shapes
         File png = new File(dir, name + ".png"), none = new File(dir, name + ".none");
         // The banner is drawn here, on the main thread: drawing it on another could clash with a tile drawing it.
         int[] px = png.exists() || none.exists() ? null : Logos.pixels(app.art);
@@ -2285,14 +2285,26 @@ public class MainActivity extends Activity {
     static final String[][] LOOK_CHOICES = {
             {"glass", "Glass", "Logos on glass tiles and a soft light"},
             {"classic", "Classic", "The apps' full banners and a white ring"},
-            {"bold", "Bold", "Each app's own color, a little bigger"},
-            {"minimal", "Minimal", "No band; logos with their names"}};
+            {"bold", "Bold", "Each app's own color, a little bigger"}};
     static final Map<String, Map<String, String>> LOOKS = new HashMap<>();
     static {
         addLook("glass", "glass", "rounded", "logos", "rounded", "normal", "soft", "white", "normal", "false", "small", "false", "false");
         addLook("classic", "frosted", "rounded", "banners", "rounded", "normal", "ring", "white", "normal", "false", "normal", "false", "false");
         addLook("bold", "tint", "rounded", "banners", "round", "wide", "both", "app", "thick", "false", "big", "false", "false");
-        addLook("minimal", "clear", "rounded", "logos", "rounded", "wide", "soft", "white", "thin", "false", "small", "false", "true");
+    }
+
+    /** The Minimal look 1.5 and 1.6 had (no band, logos with their names), taken out in 1.7 at David's ask. */
+    private static final String[] MINIMAL = {"clear", "rounded", "logos", "rounded", "wide", "soft", "white", "thin",
+            "false", "small", "false", "true"};
+
+    /** A Home kept in the Minimal look moves to Glass, once, so taking it out doesn't leave Home looking like it. */
+    private void leaveMinimal() {
+        android.content.SharedPreferences p = getPreferences(MODE_PRIVATE);
+        if (p.getBoolean("minimal_gone", false)) return;
+        boolean minimal = true;
+        for (int i = 0; i < LOOK_KEYS.length; i++) minimal &= kept(LOOK_KEYS[i], def(LOOK_KEYS[i])).equals(MINIMAL[i]);
+        if (minimal) keepValues(LOOKS.get("glass"));
+        p.edit().putBoolean("minimal_gone", true).apply();
     }
 
     private static void addLook(String id, String... values) {
@@ -2475,6 +2487,7 @@ public class MainActivity extends Activity {
         String dim = look("dim", "normal");
         scrimView.setAlpha(dim.equals("light") ? 0.55f : 1f);
         dimView.setAlpha(dim.equals("strong") ? 0.3f : 0f);
+        glass.setShade(scrimView.getAlpha(), dimView.getAlpha()); // the glass as dark as the screen round it
         applyMotion();
         setCaption(captionText);
         updateInputsPill();

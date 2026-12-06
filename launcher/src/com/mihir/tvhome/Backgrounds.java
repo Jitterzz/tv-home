@@ -24,9 +24,11 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
 import java.util.regex.Pattern;
@@ -34,7 +36,7 @@ import java.util.regex.Pattern;
 /**
  * Settings > Background's online categories, as assets/backgrounds.json lists them. A source is a folder of a public
  * GitHub repo (its file list comes from GitHub's API at most once a day), a JSON list of pictures such as Bing's
- * photo-of-the-day archive, a search of NASA's image library, or a category of Wikimedia Commons' featured pictures
+ * photo-of-the-day archive, a search of NASA's image library, or a category or search of Wikimedia Commons
  * (each fetched every 3 days); every list is kept on the TV. Each picture or video downloads when it's about to
  * show, into a cache that keeps the newest 400 MB. None of it is bundled with Home.
  * Everything but the constructor and title() blocks, so call it off the main thread.
@@ -52,8 +54,9 @@ final class Backgrounds {
         final String repo, branch, path;           // a repo folder...
         final String list, urlField, titleField;   // ...a list: where it is, and which fields hold the URL and name
         final String nasa;                         // ...a search of NASA's library ("q=aurora&media_type=image")
-        final String commons;                      // ...or a Wikimedia Commons category ("Category:Featured pictures of …")
-        final int pages;
+        final String commons;                      // ...or Wikimedia Commons: a category ("Category:Black cats") or a
+                                                   // search of its files ("deepcat:\"Black cats\" filew:>3839")
+        final int pages, minWidth;                 // pages of results; Commons pictures at least this wide
         final Pattern only, skip;
 
         Source(JSONObject o, JSONObject named) throws JSONException {
@@ -63,13 +66,14 @@ final class Backgrounds {
             nasa = o.optString("nasa", "");
             commons = o.optString("commons", "");
             pages = Math.max(1, Math.min(5, o.optInt("pages", 2)));
+            minWidth = Math.max(1600, o.optInt("min_width", 1600));
             repo = o.optString("repo", "");
             branch = o.optString("branch", "main");
             path = o.optString("path", "").replaceAll("^/+|/+$", "");
             only = words(expand(o.optString("only", ""), named));
             skip = words(expand(o.optString("skip", ""), named));
             if (list.isEmpty() && repo.isEmpty() && nasa.isEmpty() && commons.isEmpty()) {
-                throw new JSONException("A source needs a repo, a list, a NASA search or a Commons category");
+                throw new JSONException("A source needs a repo, a list, a NASA search or Commons");
             }
         }
 
@@ -153,12 +157,13 @@ final class Backgrounds {
     /** The category's pictures (or videos) as download URLs. Fails only if none of its sources could be listed. */
     List<String> list(Category cat) throws IOException {
         List<String> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>(); // two sources can list the same picture: it goes in once
         IOException failed = null;
         for (Source s : cat.sources) {
             try {
                 if (s.listed()) {
                     for (String[] item : items(s)) {
-                        if (!wantedItem(s, item[0], item[1], cat.video)) continue;
+                        if (!wantedItem(s, item[0], item[1], cat.video) || !seen.add(item[0])) continue;
                         out.add(item[0]);
                         titles.put(item[0], item[1]);
                     }
@@ -167,7 +172,8 @@ final class Backgrounds {
                 String prefix = s.path.isEmpty() ? "" : s.path + "/";
                 for (String[] e : tree(s.repo, s.branch)) {
                     if (e[1].startsWith(prefix) && wanted(s, e[1], parse(e[0]), cat.video)) {
-                        out.add(rawUrl(s.repo, s.branch, e[1]));
+                        String url = rawUrl(s.repo, s.branch, e[1]);
+                        if (seen.add(url)) out.add(url);
                     }
                 }
             } catch (IOException e) {
@@ -248,7 +254,8 @@ final class Backgrounds {
      * array of objects, and the source says which fields hold the URL and the name ("a|b": the first one that's set).
      */
     private synchronized List<String[]> items(Source s) throws IOException {
-        String what = !s.nasa.isEmpty() ? "nasa|" + s.nasa + "|" + s.pages : !s.commons.isEmpty() ? "commons|" + s.commons
+        String what = !s.nasa.isEmpty() ? "nasa|" + s.nasa + "|" + s.pages
+                : !s.commons.isEmpty() ? "commons|" + s.commons + (s.minWidth != 1600 ? "|" + s.minWidth : "")
                 : s.list + "|" + s.urlField + "|" + s.titleField;
         File f = new File(lists, "list-" + sha1(what) + ".txt");
         if (!f.exists() || System.currentTimeMillis() - f.lastModified() > LIST_MAX_AGE_MS) {
@@ -325,16 +332,21 @@ final class Backgrounds {
     }
 
     /**
-     * A category of Wikimedia Commons' featured pictures (the ones its picture of the day is chosen from): through the
-     * Commons API, their 1920-wide copies, landscape-shaped JPEGs only, named by their file names.
+     * Wikimedia Commons, through its API (no key needed): a category's files, such as its featured pictures (the ones
+     * its picture of the day is chosen from), or a search of its files ("deepcat:" takes in a category's
+     * subcategories too, "filew:>3839" only files at least 4K wide). Their 1920-wide copies, landscape-shaped JPEGs at
+     * least min_width wide only, named by their file names.
      */
     private static StringBuilder commons(Source s) throws IOException, JSONException {
         StringBuilder sb = new StringBuilder();
         String next = "";
+        boolean category = s.commons.startsWith("Category:");
         for (int page = 0; page < s.pages; page++) {
             String url = "https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2"
-                    + "&generator=categorymembers&gcmtype=file&gcmlimit=500&prop=imageinfo&iiprop=url%7Csize%7Cmime"
-                    + "&gcmtitle=" + URLEncoder.encode(s.commons, "UTF-8") + next;
+                    + "&prop=imageinfo&iiprop=url%7Csize%7Cmime"
+                    + (category ? "&generator=categorymembers&gcmtype=file&gcmlimit=500&gcmtitle="
+                               : "&generator=search&gsrnamespace=6&gsrlimit=100&gsrsearch=")
+                    + URLEncoder.encode(s.commons, "UTF-8") + next;
             JSONObject o = new JSONObject(Net.text(url, 8 << 20));
             JSONObject query = o.optJSONObject("query");
             JSONArray files = query == null ? null : query.optJSONArray("pages");
@@ -346,7 +358,7 @@ final class Backgrounds {
                 JSONObject ii = info.getJSONObject(0);
                 int w = ii.optInt("width"), h = ii.optInt("height");
                 String original = ii.optString("url");
-                if (!"image/jpeg".equals(ii.optString("mime")) || w < 1600 || h <= 0) continue;
+                if (!"image/jpeg".equals(ii.optString("mime")) || w < s.minWidth || h <= 0) continue;
                 float shape = (float) w / h;
                 if (shape < 1.25f || shape > 2.1f || !original.startsWith("https://") || original.contains("\t")) continue;
                 sb.append(w > 1920 ? commonsThumb(original) : original).append('\t')
