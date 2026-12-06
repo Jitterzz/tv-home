@@ -22,7 +22,6 @@ foreach ($dir in @($script:StateDir, $script:ShotsDir, $script:LogsDir, $script:
 
 $script:Adb     = $null
 $script:Serial  = $null
-$script:NotThisTv = @()   # TVs the user said aren't the one to use, this run
 $script:LogFile = $null
 $script:AdbExit = 0
 $script:Utf8    = New-Object System.Text.UTF8Encoding($false)
@@ -78,15 +77,6 @@ function Read-KeyValues {
         }
     }
     return $table
-}
-
-function Select-FromList {
-    param([object[]]$Items, [string]$Prompt)
-    for ($i = 0; $i -lt $Items.Count; $i++) { Say ('   [{0}] {1}' -f ($i + 1), $Items[$i].Label) }
-    $pick = [string](Read-Host $Prompt)
-    $n = 0
-    if ([int]::TryParse($pick.Trim(), [ref]$n) -and $n -ge 1 -and $n -le $Items.Count) { return $Items[$n - 1] }
-    return $null
 }
 
 # ---------------------------------------------------------------- adb
@@ -376,64 +366,6 @@ function Wait-Authorized {
     return $false
 }
 
-function Resolve-ReadyDevice {
-    # Picks the TV among connected devices (not one the user said isn't it). Waits for the "Allow" prompt if needed.
-    $devs = @(Get-AdbDevices | Where-Object { $script:NotThisTv -notcontains $_.Serial })
-    $ready = @($devs | Where-Object { $_.State -eq 'device' })
-    $waiting = @($devs | Where-Object { $_.State -eq 'unauthorized' -or $_.State -eq 'authorizing' -or $_.State -eq 'connecting' })
-    if ($ready.Count -eq 0 -and $waiting.Count -gt 0) {
-        [void](Wait-Authorized $waiting[0].Serial)
-        $ready = @(Get-AdbDevices | Where-Object { $_.State -eq 'device' -and $script:NotThisTv -notcontains $_.Serial })
-    }
-    if ($ready.Count -eq 0) { return $null }
-    $facts = @()
-    $seen = @{}
-    foreach ($d in $ready) {
-        $f = Get-DeviceFacts $d.Serial
-        $key = $f.SerialNo
-        if (-not $key) { $key = $d.Serial }
-        if ($seen.ContainsKey($key) -or ($script:NotThisTv -contains $key)) { continue }
-        $seen[$key] = $true
-        $kind = 'not a TV'
-        if ($f.IsTv) { $kind = 'TV' }
-        $f.Label = ('{0}   {1}   ({2})' -f $f.Model, $d.Serial, $kind)
-        $facts += $f
-    }
-    if ($facts.Count -eq 0) { return $null }
-    $tvs = @($facts | Where-Object { $_.IsTv })
-    if ($tvs.Count -eq 1) { return $tvs[0].Serial }
-    if ($tvs.Count -eq 0 -and $facts.Count -eq 1) {
-        Warn ('The only connected device does not look like a TV: ' + $facts[0].Label)
-        if (Confirm-Yes 'Use it anyway?') { return $facts[0].Serial }
-        return $null
-    }
-    $pool = $tvs
-    if ($pool.Count -eq 0) { $pool = $facts }
-    Say 'More than one device is connected:'
-    $pick = Select-FromList $pool 'Number of the TV to use'
-    if ($pick) { return $pick.Serial }
-    return $null
-}
-
-function Confirm-TvChoice {
-    # A TV this folder hasn't used before is named, and only used if the user says it's the one. Another TV on the
-    # network that's already allowed (set up from another folder) is never changed by mistake.
-    param([string]$Serial, $Saved)
-    $facts = Get-DeviceFacts $Serial
-    $key = $facts.SerialNo
-    if (-not $key) { $key = $Serial }
-    if ($Saved['serialno'] -and $Saved['serialno'] -eq $facts.SerialNo) { return $true }
-    $name = $facts.Model
-    if (-not $name) { $name = 'TV' }
-    Say ''
-    Say ('Found this TV: ' + $name + '   (' + $Serial + ')') 'White'
-    if (Confirm-Yes ('Is the ' + $name + ' the TV you want to use? Y for yes, N to find another')) { return $true }
-    $script:NotThisTv += @($key, $Serial)
-    [void](Invoke-AdbRaw -ArgList @('disconnect', $Serial))
-    Say ('   OK, leaving the ' + $name + ' alone.')
-    return $false
-}
-
 function Save-TvChoice {
     param([string]$Serial)
     $facts = Get-DeviceFacts $Serial
@@ -451,8 +383,7 @@ function Save-TvChoice {
 
 function Show-AdbHelp {
     Say ''
-    if ($script:NotThisTv.Count -gt 0) { Say 'To use another TV, turn ADB on there. On that TV:' 'Yellow' }
-    else { Say 'No TV with ADB turned on has answered yet. On the TV:' 'Yellow' }
+    Say 'No TV with ADB turned on was found. On the TV:' 'Yellow'
     Say '  1. Settings > System > About: select "Android TV OS build" 7 times ("You are now a developer").'
     Say '     (Older Android TV: Settings > Device Preferences > About > Build.)'
     Say '  2. Settings > System > Developer options:'
@@ -475,7 +406,7 @@ function Invoke-Pairing {
     $ip = $hp.Split(':')[0]
     for ($i = 0; $i -lt 5; $i++) {
         Start-Sleep -Seconds 2
-        if (@(Get-AdbDevices | Where-Object { $_.State -eq 'device' }).Count -gt 0) { return }
+        if (@(Get-AdbDevices | Where-Object { $_.State -eq 'device' -and $_.Serial -like ($ip + ':*') }).Count -gt 0) { return }
         foreach ($m in @(Get-AdbMdns)) {
             if ($m.Type -like '*tls-connect*' -and $m.Ip -eq $ip) {
                 if (Connect-Address ('{0}:{1}' -f $m.Ip, $m.Port)) { return }
@@ -486,85 +417,120 @@ function Invoke-Pairing {
     if ($cp) { [void](Connect-Address $cp) }
 }
 
-function Find-AndConnect {
+function Find-Tvs {
+    # Every TV this PC can see, without connecting to any new one: those adb is already connected to (with their
+    # names), the ones on the network with ADB on (Wireless debugging, or port 5555), and this folder's own TV.
+    # This folder's TV comes first.
     param($Saved)
-    Say 'Looking for the TV on your network...'
+    Say 'Looking for TVs on your network...'
     $net = Get-LocalNet
     $names = @{}
-    $adbHosts = @()
+    $open = @()
     if ($net) {
         Say ('   this PC is {0} on "{1}"' -f $net.Ip, $net.Name)
-        foreach ($d in @(Find-SsdpDevices $net.Ip)) {
-            $names[$d.Ip] = $d
-            $label = (@($d.Name, $d.Model) | Where-Object { $_ }) -join ' / '
-            Say ('   seen  {0,-15}  {1}' -f $d.Ip, $label)
-        }
-        $adbHosts = @(Test-TcpPort -Hosts @(Get-SubnetHosts $net.Ip $net.Prefix) -Port 5555 -TimeoutMs 1200)
+        foreach ($d in @(Find-SsdpDevices $net.Ip)) { $names[$d.Ip] = $d }
+        $open = @(Test-TcpPort -Hosts @(Get-SubnetHosts $net.Ip $net.Prefix) -Port 5555 -TimeoutMs 1200)
     } else {
-        Warn 'Could not read this PC''s network settings, so the scan was skipped.'
+        Warn 'Could not read this PC''s network settings, so the network was not searched.'
     }
-    $byIp = [ordered]@{}
-    foreach ($h in $adbHosts) { if (-not $byIp.Contains($h)) { $byIp[$h] = $h + ':5555' } }
-    foreach ($m in @(Get-AdbMdns)) {
-        if ($m.Type -like '*tls-connect*') {
-            if (-not $byIp.Contains($m.Ip)) { $byIp[$m.Ip] = ('{0}:{1}' -f $m.Ip, $m.Port) }
-        } elseif ($m.Type -like '*tls-pairing*') {
-            Say ('   {0} is waiting to pair (port {1}): type P below' -f $m.Ip, $m.Port) 'Yellow'
+    $mdns = @(Get-AdbMdns)
+    $tvs = [ordered]@{}
+    foreach ($d in @(Get-AdbDevices)) {
+        if ($d.State -eq 'offline') { continue }
+        $ip = ''
+        $m = [regex]::Match($d.Serial, '^(\d{1,3}(?:\.\d{1,3}){3}):\d+$')
+        if ($m.Success) { $ip = $m.Groups[1].Value }
+        else { foreach ($s in $mdns) { if ($d.Serial.StartsWith($s.Name)) { $ip = $s.Ip; break } } }
+        $key = $ip
+        if (-not $key) { $key = $d.Serial }
+        if ($tvs.Contains($key)) { continue }
+        $tvs[$key] = [pscustomobject]@{ Ip = $ip; Address = $d.Serial; Serial = $d.Serial; Name = $d.Model; State = $d.State }
+    }
+    foreach ($s in $mdns) {
+        if ($s.Type -like '*tls-connect*' -and -not $tvs.Contains($s.Ip)) {
+            $tvs[$s.Ip] = [pscustomobject]@{ Ip = $s.Ip; Address = ('{0}:{1}' -f $s.Ip, $s.Port); Serial = ''; Name = ''; State = '' }
+        } elseif ($s.Type -like '*tls-pairing*') {
+            Say ('   {0} is waiting to pair (port {1}): type P' -f $s.Ip, $s.Port) 'Yellow'
         }
     }
-    if ($byIp.Count -eq 0) { return }
-    $list = @()
-    foreach ($ip in @($byIp.Keys)) {
-        $label = $byIp[$ip]
-        if ($names.ContainsKey($ip)) { $label = $label + '   ' + ((@($names[$ip].Name, $names[$ip].Model) | Where-Object { $_ }) -join ' / ') }
-        $list += [pscustomobject]@{ Address = $byIp[$ip]; Ip = $ip; Label = $label }
+    foreach ($h in $open) {
+        if (-not $tvs.Contains($h)) { $tvs[$h] = [pscustomobject]@{ Ip = $h; Address = ($h + ':5555'); Serial = ''; Name = ''; State = '' } }
     }
-    if ($Saved -and $Saved['ip']) {
-        $mine = @($list | Where-Object { $_.Ip -eq $Saved['ip'] })
-        if ($mine.Count -gt 0) { $list = $mine }
+    if ($Saved['ip'] -and -not $tvs.Contains($Saved['ip']) -and ($Saved['serial'] -match '^\d+\.\d+\.\d+\.\d+:\d+$')) {
+        $tvs[$Saved['ip']] = [pscustomobject]@{ Ip = $Saved['ip']; Address = $Saved['serial']; Serial = ''; Name = $Saved['model']; State = '' }
     }
-    if ($list.Count -gt 1) {
-        Say 'These devices have ADB turned on:'
-        $pick = Select-FromList $list 'Number of your TV'
-        if (-not $pick) { return }
-        $list = @($pick)
+    $mine = @()
+    $others = @()
+    foreach ($key in @($tvs.Keys)) {
+        $t = $tvs[$key]
+        $name = $t.Name
+        if (-not $name -and $t.Ip -and $names.ContainsKey($t.Ip)) { $name = (@($names[$t.Ip].Name, $names[$t.Ip].Model) | Where-Object { $_ }) -join ' / ' }
+        if (-not $name -and $Saved['ip'] -and $t.Ip -eq $Saved['ip']) { $name = $Saved['model'] }
+        if (-not $name) { $name = 'Android TV' }
+        $where = $t.Ip
+        if (-not $where) { $where = $t.Serial + ' (USB)' }
+        $isMine = ($Saved['ip'] -and $t.Ip -eq $Saved['ip']) -or ($Saved['serial'] -and $t.Serial -eq $Saved['serial'])
+        $note = ''
+        if ($isMine) { $note = '   this folder''s TV' }
+        if ($t.State -eq 'unauthorized') { $note += '   (choose Allow on it)' }
+        $item = [pscustomobject]@{ Ip = $t.Ip; Address = $t.Address; Serial = $t.Serial; Label = ('{0}   {1}{2}' -f $name, $where, $note) }
+        if ($isMine) { $mine += $item } else { $others += $item }
     }
-    foreach ($item in $list) {
-        Say ('   connecting to ' + $item.Label)
-        if (Connect-Address $item.Address) { Ok ('connected: ' + $item.Address) } else { Warn ('no answer yet from ' + $item.Address) }
+    return @($mine + $others)
+}
+
+function Use-Tv {
+    # Connects to the picked TV only (if adb isn't already), waits for "Allow" on it if needed. Returns its adb
+    # serial, or $null.
+    param($Tv)
+    $serial = $Tv.Serial
+    if (-not $serial) {
+        Say ('   connecting to ' + $Tv.Address)
+        if (-not (Connect-Address $Tv.Address)) {
+            Warn ('No answer from ' + $Tv.Address + '. Check ADB is on there; on Wi-Fi, pair it first with P.')
+            return $null
+        }
+        $serial = $Tv.Address
     }
+    $d = @(Get-AdbDevices | Where-Object { $_.Serial -eq $serial })
+    if ($d.Count -eq 0) { Warn ('Lost the connection to ' + $Tv.Address + '.'); return $null }
+    if ($d[0].State -ne 'device' -and -not (Wait-Authorized $serial)) { return $null }
+    $facts = Get-DeviceFacts $serial
+    Ok ('Using ' + $facts.Model + '   (' + $serial + ')')
+    return $serial
 }
 
 function Connect-Tv {
-    # Finds the TV, connects, waits for "Allow" on the TV. Returns the adb serial, or $null.
+    # Lists the TVs this PC can see and connects only to the one picked, so another TV on the network is never used
+    # by mistake. Returns the adb serial, or $null.
     $saved = Read-KeyValues (Join-Path $script:StateDir 'tv.txt')
-    $choice = 'R'
-    $round = 0
     while ($true) {
-        $round++
-        if ($choice -eq 'R') {
-            if ($round -eq 1) { Start-Sleep -Seconds 2 }
-            if ($saved['serial'] -and ($saved['serial'] -match '^\d+\.\d+\.\d+\.\d+:\d+$')) { [void](Connect-Address $saved['serial']) }
-            $already = @(Get-AdbDevices | Where-Object { $_.State -eq 'device' })
-            if ($already.Count -eq 0 -or $round -gt 1) { Find-AndConnect $saved }
+        $list = @(Find-Tvs $saved)
+        Say ''
+        if ($list.Count -gt 0) {
+            Say 'TVs this PC can see:' 'White'
+            for ($i = 0; $i -lt $list.Count; $i++) { Say ('   [{0}] {1}' -f ($i + 1), $list[$i].Label) }
+            $ask = 'Type the number of the TV to use, or R to look again, P to pair a TV with a code, M to type a TV address, Q to quit'
+        } else {
+            Show-AdbHelp
+            $ask = 'Type R to look again, P to pair a TV with a code, M to type a TV address, Q to quit'
         }
-        $serial = Resolve-ReadyDevice
-        if ($serial -and (Confirm-TvChoice $serial $saved)) {
-            Save-TvChoice $serial
-            return $serial
+        $answer = ([string](Read-Host $ask)).Trim().ToUpper()
+        $n = 0
+        if ([int]::TryParse($answer, [ref]$n) -and $n -ge 1 -and $n -le $list.Count) {
+            $serial = Use-Tv ($list[$n - 1])
+            if ($serial) { Save-TvChoice $serial; return $serial }
         }
-        Show-AdbHelp
-        $choice = ([string](Read-Host 'Type R to scan again, P to pair with a code, M to type the TV address, Q to quit')).Trim().ToUpper()
-        if ($choice -eq 'Q') { return $null }
-        elseif ($choice -eq 'P') { Invoke-Pairing }
-        elseif ($choice -eq 'M') {
+        elseif ($answer -eq 'Q') { return $null }
+        elseif ($answer -eq 'P') { Invoke-Pairing }
+        elseif ($answer -eq 'M') {
             $addr = ([string](Read-Host 'TV address (IP, or IP:port from the Wireless debugging screen)')).Trim()
             if ($addr) {
                 if ($addr -notmatch ':\d+$') { $addr = $addr + ':5555' }
-                [void](Connect-Address $addr)
+                $serial = Use-Tv ([pscustomobject]@{ Ip = ''; Address = $addr; Serial = ''; Label = $addr })
+                if ($serial) { Save-TvChoice $serial; return $serial }
             }
         }
-        else { $choice = 'R' }
     }
 }
 

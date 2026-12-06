@@ -264,7 +264,10 @@ final class Backgrounds {
                 if (!s.nasa.isEmpty()) {
                     save(f, nasa(s));
                 } else if (!s.commons.isEmpty()) {
-                    save(f, commons(s));
+                    StringBuilder found = commons(s);
+                    // Nothing found isn't kept for 3 days: Commons is asked again next time.
+                    if (found.length() == 0) throw new IOException("Nothing on Commons for " + s.commons);
+                    save(f, found);
                 } else {
                     // Its own file: Home and the screensaver may both be fetching the list.
                     json = File.createTempFile(f.getName(), ".json", lists);

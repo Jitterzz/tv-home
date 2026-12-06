@@ -13,13 +13,12 @@ BEFORE YOU START, on the TV (2 minutes, with the remote):
   3. Keep the TV on, on the same network as this PC.
 
 THEN: double-click TV-KIT.bat. It
-  - finds the TV on your network and connects (if the TV shows a pairing
-    code, choose "Pair device with pairing code" on the TV and type the
-    code here; when the TV asks "Allow debugging?", tick "Always allow"
-    and choose Allow)
-  - names the TV it found and asks if it's the one, the first time in a
-    folder: N leaves it alone and looks for another. Use a new TV-Kit
-    folder for each TV; each folder keeps its own TV and backups.
+  - lists the TVs on your network (this folder's own first) and connects
+    only to the one you pick by its number. A new TV not listed yet: on
+    the TV choose "Pair device with pairing code", then type P here and
+    the code. When the TV asks "Allow debugging?", tick "Always allow"
+    and choose Allow. Use a new TV-Kit folder for each TV; each folder
+    keeps its own TV and backups.
   - backs everything up (backups\)
   - shows you exactly what it will turn off, and waits for Enter
   - turns off ads, tracking, junk, casting, Ambient mode and unused apps

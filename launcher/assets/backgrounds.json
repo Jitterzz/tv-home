@@ -22,7 +22,8 @@
   "nasa_space_only": "nebula|nebulae|galaxy|galaxies|cluster|supernova|star-forming|stellar|stars|cosmic|pillars|clouds|cloud",
   "scenery": "beach|bench|bridge|river|lake|pond|sea|ocean|water|waves|forest|tree|trees|bamboo|mountain|mountains|hill|sky|clouds|cloud|moon|stars|night|city|street|road|building|buildings|house|cabin|castle|tower|garden|field|fields|flowers|park|path|landscape|island|boat|boats|ship|airship|train|railroad|station|rooftops|village|valley|waterfall|snow|sunset|sunrise|cave|desert|farm|lights|deck|stairs|cliff|courtyard|planter|lantern|shrine|temple",
   "painted_only": "forest|forests|woods|mountain|mountains|mountainous|lake|lakeside|sunset|sunrise|sea|seascape|ocean|river|valley|night|stars|starry|starlit|moon|meteor|castle|cottage|garden|path|pathway|road|train|tracks|lighthouse|winter|cloudscape|clouds|landscape|shore|coastline|beach|wave|waves|field|leaves|autumn|treetops|trees|village|bridge|waterfall|island|cave|snow|sky|park|greenhouse|library|study|summer|evening|morning|deer|eagle|fog|foggy|misty|steamy|serene|rural|trail|hood|rivendell|kinkade|windmill|tide|rocky|rocks|pillars|lush|journey|growth|fall",
-  "painted_skip": "battle|beasts|chaos|hacker|backdoor|keyboards|keyboard|pc|unix|astronaut|figures|characters|gandalf|balrog|godzilla|dark|lords|jets|jet|raptor|eurofighter|airplane|lion|wolf|kriegs|hackthebox|kalilinux|cyberpunk|neon|car|turbo|dracula|abstract|geometric|gradient|doodle|patterns|data|hexagonal|nord|gruvbox|catppuccin|sketch|pencil|statues|unsplash|wallhaven|firewatch|ivy|pixelart|cityscape-night-view"
+  "painted_skip": "battle|beasts|chaos|hacker|backdoor|keyboards|keyboard|pc|unix|astronaut|figures|characters|gandalf|balrog|godzilla|dark|lords|jets|jet|raptor|eurofighter|airplane|lion|wolf|kriegs|hackthebox|kalilinux|cyberpunk|neon|car|turbo|dracula|abstract|geometric|gradient|doodle|patterns|data|hexagonal|nord|gruvbox|catppuccin|sketch|pencil|statues|unsplash|wallhaven|firewatch|ivy|pixelart|cityscape-night-view",
+  "cats_skip": "sign|logo|poster|statue|sculpture|drawing|painting|illustration|cartoon|toy|plush|costume|tattoo|motorcycle|beer|label|album|mural|graffiti|stamp|coin|badge|figurine|museum"
  },
  "categories": [
   {
@@ -325,14 +326,34 @@
    "note": "Black cats and kittens from Wikimedia Commons, all photographed in 4K or more, taking turns",
    "sources": [
     {
-     "commons": "deepcat:\"Black cats\" filew:>3839",
-     "pages": 3,
-     "min_width": 3840
+     "commons": "black haswbstatement:P180=Q146 filew:3840,100000",
+     "pages": 1,
+     "min_width": 3840,
+     "skip": "@cats_skip"
+    },
+    {
+     "commons": "\"black cat\" filew:3840,100000",
+     "pages": 1,
+     "min_width": 3840,
+     "skip": "@cats_skip"
+    },
+    {
+     "commons": "\"black kitten\" filew:3840,100000",
+     "pages": 1,
+     "min_width": 3840,
+     "skip": "@cats_skip"
+    },
+    {
+     "commons": "deepcat:\"Black cats\" filew:3840,100000",
+     "pages": 1,
+     "min_width": 3840,
+     "skip": "@cats_skip"
     },
     {
      "commons": "Category:Black cats",
      "pages": 1,
-     "min_width": 3840
+     "min_width": 3840,
+     "skip": "@cats_skip"
     }
    ]
   },
