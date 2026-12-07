@@ -43,6 +43,8 @@ final class Logos {
     private static final float HOLE_THICK = 12f;      // ...if it's this thick somewhere (a head or a button, not a
     private static final float HOLE_SQUARE = 1.6f;    // letter's stroke), about as wide as tall (not a word)...
     private static final float HOLE_MAX = 0.15f;      // ...and the hole is at most this much of it, like a cat's eyes
+    private static final int SPECK_GAP = 4;           // parts of a logo this close (pixels each way) are one group
+    private static final float SPECK_MAX = 0.08f;     // a group under this much of the biggest is a stray bit
 
     private Logos() { }
 
@@ -152,22 +154,12 @@ final class Logos {
             }
         }
 
-        // The logo's box: rows and columns with at least two solid pixels.
-        int y0 = -1, y1 = -1, x0 = -1, x1 = -1;
-        int[] perCol = new int[w];
-        double total = 0;
-        for (int y = 0; y < h; y++) {
-            int inRow = 0;
-            for (int x = 0; x < w; x++) {
-                float a = key[y * w + x];
-                total += a;
-                if (a > 0.4f) { inRow++; perCol[x]++; }
-            }
-            if (inRow >= 2) { if (y0 < 0) y0 = y; y1 = y + 1; }
-        }
-        for (int x = 0; x < w; x++) if (perCol[x] >= 2) { if (x0 < 0) x0 = x; x1 = x + 1; }
-        if (y0 < 0 || x0 < 0) return null;
+        int[] box = box(key, w, h);
+        if (box == null) return null;
+        int x0 = box[0], y0 = box[1], x1 = box[2], y1 = box[3];
         int bw = x1 - x0, bh = y1 - y0;
+        double total = 0;
+        for (int i = 0; i < n; i++) total += key[i];
         if (bw * bh < MIN_AREA * n) return null;                 // nothing much there
         if (total / n > MAX_FILL) return null;                   // it fills the banner
         if (bw >= BOX_W * w && bh >= BOX_H * h) return null;     // it spreads edge to edge: a picture
@@ -178,6 +170,16 @@ final class Logos {
         }
         if (soft > MAX_SOFT * Math.max(1, solid)) return null;   // mostly half-see-through: a picture too
 
+        // A logo: without the stray bits round it, in the box of what's left, so it sits in the middle of its tile.
+        dropSpecks(key, alpha, w, h);
+        box = box(key, w, h);
+        if (box == null) return null;
+        x0 = box[0];
+        y0 = box[1];
+        x1 = box[2];
+        y1 = box[3];
+        bw = x1 - x0;
+        bh = y1 - y0;
         boolean[] kept = keepInside(px, alpha, r, g, b, w, h);
         int[] out = new int[bw * bh];
         for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) {
@@ -356,6 +358,68 @@ final class Logos {
             if (xx >= 0 && yy >= 0 && xx < w && yy < h && kind[yy * w + xx] == 2) return true;
         }
         return false;
+    }
+
+    /** The logo's box, {left, top, right, bottom}: rows and columns with at least two solid pixels; null if none. */
+    private static int[] box(float[] key, int w, int h) {
+        int y0 = -1, y1 = -1, x0 = -1, x1 = -1;
+        int[] perCol = new int[w];
+        for (int y = 0; y < h; y++) {
+            int inRow = 0;
+            for (int x = 0; x < w; x++) {
+                if (key[y * w + x] > 0.4f) { inRow++; perCol[x]++; }
+            }
+            if (inRow >= 2) { if (y0 < 0) y0 = y; y1 = y + 1; }
+        }
+        for (int x = 0; x < w; x++) if (perCol[x] >= 2) { if (x0 < 0) x0 = x; x1 = x + 1; }
+        return y0 < 0 || x0 < 0 ? null : new int[]{x0, y0, x1, y1};
+    }
+
+    /**
+     * Drops stray bits the background left far from the logo, a sparkle or the bright edge of a gloss, so they don't
+     * show and don't push the logo off the middle of its tile. Parts within SPECK_GAP of each other are one group (the
+     * letters of a word, an icon and its name, the dot on an i); a group under SPECK_MAX of the biggest goes.
+     */
+    private static void dropSpecks(float[] key, float[] alpha, int w, int h) {
+        int n = w * h;
+        boolean[] near = new boolean[n];
+        for (int i = 0; i < n; i++) {
+            if (key[i] < 0.15f) continue;
+            int x = i % w, y = i / w;
+            for (int yy = Math.max(0, y - SPECK_GAP); yy <= Math.min(h - 1, y + SPECK_GAP); yy++) {
+                for (int xx = Math.max(0, x - SPECK_GAP); xx <= Math.min(w - 1, x + SPECK_GAP); xx++) near[yy * w + xx] = true;
+            }
+        }
+        int[] group = new int[n], queue = new int[n];
+        java.util.Arrays.fill(group, -1);
+        float[] mass = new float[n];
+        int groups = 0;
+        for (int i = 0; i < n; i++) {
+            if (!near[i] || group[i] >= 0) continue;
+            int head = 0, tail = 0;
+            queue[tail++] = i;
+            group[i] = groups;
+            float m = 0f;
+            while (head < tail) {
+                int j = queue[head++], x = j % w, y = j / w;
+                m += key[j];
+                for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+                    int xx = x + dx, yy = y + dy;
+                    if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+                    int k = yy * w + xx;
+                    if (near[k] && group[k] < 0) { group[k] = groups; queue[tail++] = k; }
+                }
+            }
+            mass[groups++] = m;
+        }
+        float biggest = 0f;
+        for (int g = 0; g < groups; g++) biggest = Math.max(biggest, mass[g]);
+        for (int i = 0; i < n; i++) {
+            if (group[i] >= 0 && mass[group[i]] < SPECK_MAX * biggest) {
+                key[i] = 0f;
+                alpha[i] = 0f;
+            }
+        }
     }
 
     /** How far pixel i is from the background, in RGB. */

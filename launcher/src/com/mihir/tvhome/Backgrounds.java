@@ -255,7 +255,7 @@ final class Backgrounds {
      */
     private synchronized List<String[]> items(Source s) throws IOException {
         String what = !s.nasa.isEmpty() ? "nasa|" + s.nasa + "|" + s.pages
-                : !s.commons.isEmpty() ? "commons|" + s.commons + (s.minWidth != 1600 ? "|" + s.minWidth : "")
+                : !s.commons.isEmpty() ? "commons2|" + s.commons + (s.minWidth != 1600 ? "|" + s.minWidth : "") // 2: 1.9
                 : s.list + "|" + s.urlField + "|" + s.titleField;
         File f = new File(lists, "list-" + sha1(what) + ".txt");
         if (!f.exists() || System.currentTimeMillis() - f.lastModified() > LIST_MAX_AGE_MS) {
@@ -360,7 +360,9 @@ final class Backgrounds {
                 if (info == null || info.length() == 0) continue;
                 JSONObject ii = info.getJSONObject(0);
                 int w = ii.optInt("width"), h = ii.optInt("height");
-                String original = ii.optString("url");
+                // Commons now adds "?utm_source=…" to these addresses. It comes off: the 1920-wide copy's address
+                // built with it in is wrong, and Commons answers it with an error.
+                String original = ii.optString("url").replaceAll("[?#].*$", "");
                 if (!"image/jpeg".equals(ii.optString("mime")) || w < s.minWidth || h <= 0) continue;
                 float shape = (float) w / h;
                 if (shape < 1.25f || shape > 2.1f || !original.startsWith("https://") || original.contains("\t")) continue;
